@@ -13,7 +13,8 @@ Owner request (2026-12-17): plan deliveries per day and add stops that have no o
 ## Vehicles, drivers and load (step 3)
 
 - `vehicles[]` — `{ id: "veh-…", name, plate, capacityKg }` managed in the **Vozidla** section (`vehicle-save`, `vehicle-remove`; removing clears it from routes).
-- A run has optional `vehicleId`, `driver`, `driverPhone` (`run-crew`) and `loads` — kilograms per stop entered by hand (`run-load`, empty value clears). Products carry no weight yet, so loads are not computed from order lines.
+- A run has optional `vehicleId`, `driver`, `driverPhone` (`run-crew`) and `loads` — kilograms per stop entered by hand (`run-load`, empty value clears).
+- `productWeights` (residual JSON `{ [productId]: kg per unit }`, command `delivery-weight`, empty clears; services refused) is edited in **Hmotnosti zboží** under the routes. `stopLoad` uses the entered kilograms first, otherwise an order's weight from its quote lines (`orderWeight`, services skipped) when every item has a weight; the field then shows the computed value as its placeholder. Products stay in their normalized tables; the weights map is a delivery setting kept in residual JSON so no migration is needed.
 - The planner shows load vs. payload with a meter, warns when the load exceeds the payload, when stops lack a weight, and when the same vehicle is used by another route that day. Warnings never block saving.
 
 ## Driver mode

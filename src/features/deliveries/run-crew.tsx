@@ -7,6 +7,7 @@ import {
   runLabel,
   runLoad,
   vehicleClash,
+  weighedProducts,
   type DeliveryRun,
   type Vehicle,
 } from "@/domain/delivery-runs";
@@ -190,11 +191,14 @@ export function RunCrew({
 export function LoadInput({
   run,
   stopId,
+  auto = null,
   blocked,
   onRun,
 }: {
   run: DeliveryRun;
   stopId: string;
+  /** Weight computed from the order's goods, shown when nothing is entered. */
+  auto?: number | null;
   blocked: boolean;
   onRun(command: DeliveryCommand): Promise<boolean>;
 }) {
@@ -217,7 +221,12 @@ export function LoadInput({
       <input
         inputMode="decimal"
         maxLength={30}
-        placeholder="kg"
+        placeholder={auto === null ? "kg" : `${kg(auto)} (ze zboží)`}
+        title={
+          auto === null
+            ? undefined
+            : "Spočítáno z hmotností zboží. Zadáním čísla ho přepíšete."
+        }
         value={value ?? saved}
         disabled={blocked && value === null}
         onChange={(event) => setValue(event.target.value)}
@@ -371,6 +380,81 @@ export function VehicleManager({
           + Přidat vozidlo
         </Button>
       )}
+    </details>
+  );
+}
+
+/** Kilograms per unit of each catalog item, so order loads compute themselves. */
+export function WeightManager({
+  state,
+  blocked,
+  onRun,
+}: {
+  state: DemoState;
+  blocked: boolean;
+  onRun(command: DeliveryCommand): Promise<boolean>;
+}) {
+  const products = weighedProducts(state);
+  const weights = state.productWeights ?? {};
+  const filled = products.filter(
+    (product) => weights[product.id] !== undefined,
+  );
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const commit = async (productId: string, saved: string) => {
+    const value = drafts[productId];
+    if (value === undefined) return;
+    const clear = () =>
+      setDrafts((current) => {
+        const next = { ...current };
+        delete next[productId];
+        return next;
+      });
+    if (value.trim() === saved) return clear();
+    if (await onRun({ kind: "delivery-weight", productId, value })) clear();
+  };
+  return (
+    <details className="delivery-vehicles">
+      <summary>
+        Hmotnosti zboží ({filled.length} z {products.length})
+      </summary>
+      <p className="delivery-muted">
+        Kolik kg váží jedna jednotka. Náklad zakázky se pak spočítá sám, ruční
+        hmotnost u zastávky má přednost.
+      </p>
+      <ul className="delivery-vehicle-list">
+        {products.map((product) => {
+          const saved =
+            weights[product.id] === undefined
+              ? ""
+              : String(weights[product.id]).replace(".", ",");
+          return (
+            <li key={product.id} className="delivery-vehicle">
+              <span>{product.name}</span>
+              <label className="delivery-load-input">
+                <input
+                  aria-label={`Hmotnost ${product.name} v kg za ${product.unit}`}
+                  inputMode="decimal"
+                  maxLength={30}
+                  placeholder="kg"
+                  value={drafts[product.id] ?? saved}
+                  disabled={blocked && drafts[product.id] === undefined}
+                  onChange={(event) =>
+                    setDrafts({ ...drafts, [product.id]: event.target.value })
+                  }
+                  onBlur={() => void commit(product.id, saved)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      void commit(product.id, saved);
+                    }
+                  }}
+                />
+                <span aria-hidden="true">kg / {product.unit}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
     </details>
   );
 }
