@@ -13,6 +13,7 @@ import {
 import { StopCard } from "./stop-card";
 import { DeliveryNoteView, DriverSheetView } from "./driver-sheet";
 import { DriverMode } from "./driver-mode";
+import { SplitPlanner } from "./split-planner";
 import { deliveryNote, driverSheet } from "@/domain/driver-sheet";
 import { RunMove, RunPlanner } from "./run-planner";
 import {
@@ -230,6 +231,14 @@ export function Deliveries() {
           Zakázky zařazené do plánu, které ještě nemají trasu. Zařaďte je do
           trasy konkrétního dne.
         </p>
+        <SplitPlanner
+          state={state}
+          rows={stops}
+          day={day}
+          blocked={blocked}
+          onRun={run}
+          onCreated={setRunId}
+        />
         {stops.map((row, index) => (
           <StopCard
             key={row.id}

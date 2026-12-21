@@ -521,3 +521,46 @@ test("sorting respects customer time windows and shows arrivals", async ({
   });
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
+test("unscheduled stops split into routes per vehicle after review", async ({
+  page,
+}) => {
+  let sent: Record<string, unknown> = {};
+  await page.route("**/api/maps/split", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      json: { groups: [[0, 2], [1]], kg: [0, 0], unassigned: [] },
+    });
+  });
+  await open(page);
+  await page
+    .getByRole("button", { name: "Zařadit do plánu Petr Novák", exact: true })
+    .click();
+  const vehicles = page.locator(".delivery-vehicles").first();
+  await vehicles.locator("summary").click();
+  for (const [name, capacity] of [
+    ["Avia", "1500"],
+    ["Transit", "900"],
+  ]) {
+    await vehicles.getByRole("button", { name: "+ Přidat vozidlo" }).click();
+    await vehicles.getByLabel("Název").fill(name);
+    await vehicles.getByLabel("Nosnost (kg)").fill(capacity);
+    await vehicles.getByRole("button", { name: "Uložit vozidlo" }).click();
+    await expect(vehicles).toContainText(name);
+  }
+  const unscheduled = page.locator(".delivery-plan .delivery-stop");
+  const count = await unscheduled.count();
+  expect(count).toBe(3);
+  await page.getByRole("button", { name: "Rozdělit do aut" }).click();
+  expect(sent).toMatchObject({ capacities: [1500, 900], origin: "Sivice" });
+  expect((sent.places as string[]).length).toBe(3);
+  await expect(page.getByText("Návrh rozdělení")).toBeVisible();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: /^Vytvořit trasy na / }).click();
+  await expect(unscheduled).toHaveCount(0);
+  await expect(page.locator(".delivery-run-tab")).toHaveCount(2);
+  await expect(page.locator(".delivery-run-tab").first()).toContainText("Avia");
+  await expect(page.locator(".delivery-run-detail .delivery-stop")).toHaveCount(
+    2,
+  );
+  await expect(page.locator(".delivery-crew")).toContainText("Avia");
+});

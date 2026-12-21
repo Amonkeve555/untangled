@@ -1105,3 +1105,11 @@
 .delivery-mapy-timing input {
   max-width: 140px;
 }
+.delivery-split {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.delivery-split-group p {
+  margin: 8px 0 4px;
+}

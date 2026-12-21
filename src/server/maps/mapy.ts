@@ -2,6 +2,9 @@ import {
   bestOrder,
   clockMinutes,
   mapyOptimizeRequestSchema,
+  mapySplitRequestSchema,
+  splitStops,
+  type MapySplitRequest,
   minutesClock,
   simulateTimes,
   timedOrder,
@@ -344,6 +347,27 @@ export const handleMapyOptimize = (request: Request, options: MapyOptions) =>
       };
     },
     mapyOptimizeRequestSchema,
+  );
+
+/** POST /api/maps/split: proposes which unscheduled stops go into which vehicle. */
+export const handleMapySplit = (request: Request, options: MapyOptions) =>
+  handleMapy<MapySplitRequest>(
+    request,
+    options,
+    async (input, fetcher, key) => {
+      const [origin, ...points] = await geocodeAll(
+        fetcher,
+        key,
+        input.places,
+        input.origin,
+      );
+      return splitStops(
+        origin,
+        points.map((point, i) => ({ ...point, kg: input.kgs[i] })),
+        input.capacities,
+      );
+    },
+    mapySplitRequestSchema,
   );
 
 /** POST /api/maps/suggest: address suggestions while typing (Czech addresses and places). */

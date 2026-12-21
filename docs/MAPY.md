@@ -47,3 +47,7 @@ Routes start (and, with the round-trip switch, end) at a departure point. The co
 ## Time windows in sorting
 
 `/api/maps/optimize` also accepts `windows` (one `{ from, to }` HH:MM or null per place), `departure` (HH:MM, default 07:00) and `serviceMinutes` (0–240, default 15). With at least one window it uses `timedOrder`: dynamic programming over (visited stops, last stop) that keeps the pair (total minutes late, time) and prefers less lateness, then the earliest finish (including the way back for round trips). The driver waits when early. It is a strong heuristic, not a proof of optimality. The answer adds `arrivals` (HH:MM per stop in proposed order), `late` (place indices still late) and `currentLate`. Without windows the exact shortest order (`bestOrder`) is used as before.
+
+## Split among vehicles
+
+`POST /api/maps/split` takes `places` (2–40), `kgs` (same length), `capacities` (1–10 vehicles, 0 = no limit) and optional `origin`; it geocodes every place (4 credits each) and returns `groups` (place indices per vehicle), `kg` per vehicle and `unassigned`. See docs/DELIVERY_RUNS.md.

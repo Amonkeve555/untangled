@@ -410,3 +410,80 @@ export function timedOrder(
   }
   return order;
 }
+
+/** Most unscheduled stops sent to one split (each costs a geocode). */
+export const maxSplitStops = 40;
+export const mapySplitRequestSchema = z
+  .object({
+    places: z
+      .array(z.string().trim().min(1).max(200))
+      .min(2)
+      .max(maxSplitStops),
+    /** Load of each place in kg (0 when unknown). */
+    kgs: z.array(z.number().nonnegative().max(100000)).max(maxSplitStops),
+    /** Payload of each vehicle in kg; 0 = not set (no limit). */
+    capacities: z.array(z.number().nonnegative().max(100000)).min(1).max(10),
+    origin: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict()
+  .refine((input) => input.kgs.length === input.places.length);
+export type MapySplitRequest = z.infer<typeof mapySplitRequestSchema>;
+export type MapySplitResult = {
+  /** Place indices per vehicle (same order as `capacities`), in sweep order. */
+  groups: number[][];
+  /** Kilograms per vehicle. */
+  kg: number[];
+  /** Places that did not fit any vehicle. */
+  unassigned: number[];
+};
+
+/**
+ * Splits stops among vehicles: sorts them by direction from the yard (a sweep
+ * starting after the widest empty angle, so neighbours stay together) and
+ * fills the vehicles one after another up to payload and `maxRouteStops`.
+ */
+export function splitStops(
+  origin: { lon: number; lat: number },
+  stops: { lon: number; lat: number; kg: number }[],
+  capacities: number[],
+): MapySplitResult {
+  const scale = Math.cos((origin.lat * Math.PI) / 180);
+  const angles = stops.map((stop) =>
+    Math.atan2(stop.lat - origin.lat, (stop.lon - origin.lon) * scale),
+  );
+  const sorted = stops.map((_, i) => i).sort((a, b) => angles[a] - angles[b]);
+  let start = 0,
+    widest = -1;
+  sorted.forEach((index, position) => {
+    const next = sorted[(position + 1) % sorted.length];
+    let gap = angles[next] - angles[index];
+    if (gap <= 0) gap += 2 * Math.PI;
+    if (gap > widest) {
+      widest = gap;
+      start = (position + 1) % sorted.length;
+    }
+  });
+  const sweep = [...sorted.slice(start), ...sorted.slice(0, start)];
+  const groups: number[][] = capacities.map(() => []);
+  const kg = capacities.map(() => 0);
+  const unassigned: number[] = [];
+  let vehicle = 0;
+  const fits = (v: number, weight: number) =>
+    groups[v].length < maxRouteStops &&
+    (capacities[v] === 0 || kg[v] + weight <= capacities[v]);
+  for (const index of sweep) {
+    const weight = stops[index].kg;
+    while (vehicle < capacities.length && !fits(vehicle, weight)) {
+      // A load heavier than an empty vehicle can carry stays aside.
+      if (!groups[vehicle].length) break;
+      vehicle++;
+    }
+    if (vehicle >= capacities.length || !fits(vehicle, weight)) {
+      unassigned.push(index);
+      continue;
+    }
+    groups[vehicle].push(index);
+    kg[vehicle] = Math.round((kg[vehicle] + weight) * 10) / 10;
+  }
+  return { groups, kg, unassigned };
+}
