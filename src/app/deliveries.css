@@ -1125,3 +1125,30 @@
   display: block;
   height: 30px;
 }
+.delivery-notice-send,
+.delivery-notice-review {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+.delivery-notice-send label {
+  display: grid;
+  gap: 4px;
+}
+.delivery-notice-send > button {
+  justify-self: start;
+}
+.delivery-notice-review dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+.delivery-notice-review dt {
+  font-weight: 600;
+}
+.delivery-notice-review dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

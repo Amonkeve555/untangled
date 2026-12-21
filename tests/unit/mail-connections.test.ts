@@ -379,6 +379,7 @@ test("mail commands: owner-only connect, verified login, sealed storage, dedupli
     [];
   const trashed: string[] = [];
   const sentFileNames: string[] = [];
+  const envelopes: Record<string, unknown>[] = [];
   let trashResult: "moved" | "missing" | "no-trash" = "moved";
   const deps = {
     key,
@@ -454,10 +455,11 @@ test("mail commands: owner-only connect, verified login, sealed storage, dedupli
       verify: async () => {},
       send: async (
         _settings: unknown,
-        _envelope: unknown,
+        envelope: unknown,
         _body: string,
         files: { name: string }[] = [],
       ) => {
+        envelopes.push(envelope as Record<string, unknown>);
         sentFileNames.push(files.map((file) => file.name).join(","));
         sendCalls++;
         if (sendFails) throw sendFails;
@@ -768,6 +770,98 @@ test("mail commands: owner-only connect, verified login, sealed storage, dedupli
   role = "viewer";
   assert.equal((await send(reviewed)).status, 403);
   role = "owner";
+  // Delivery notice: a new e-mail to the customer, reviewed text, once per term.
+  role = "operator";
+  state = {
+    ...state,
+    manualStops: [
+      {
+        id: "ms-notice",
+        kind: "delivery",
+        title: "Palety",
+        place: "Brno, Hájecká 12",
+        contact: "",
+        phone: "",
+        note: "",
+        done: false,
+      },
+    ],
+    deliveryRuns: [
+      {
+        id: "run-notice",
+        date: "2026-12-22",
+        name: "",
+        km: 0,
+        stops: ["ms-notice"],
+        windows: { "ms-notice": { from: "08:00", to: "10:00" } },
+      },
+    ],
+  };
+  const notice = {
+    kind: "mail-notice",
+    runId: "run-notice",
+    stopId: "ms-notice",
+    mailboxId,
+    to: "zakaznik@example.cz",
+    subject: "Avízo dodání – Palety",
+    body: "Dobrý den, přivezeme zítra mezi 8 a 10.",
+  };
+  const callsBefore = sendCalls;
+  assert.equal((await send({ ...notice, runId: "run-missing" })).status, 400);
+  assert.equal(
+    (await send({ ...notice, mailboxId: "mbx-unknown" })).status,
+    400,
+  );
+  response = await send(notice);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).send, "sent");
+  assert.equal(sendCalls, callsBefore + 1);
+  assert.deepEqual(envelopes.at(-1), {
+    mailboxId,
+    from: "poptavky@firma.cz",
+    to: "zakaznik@example.cz",
+    subject: "Avízo dodání – Palety",
+    fromName: state.mailboxes!.find((b) => b.id === mailboxId)!.label,
+  });
+  const noticeRow = sends.at(-1)!;
+  assert.match(noticeRow.mailId, /^notice-[0-9a-f]{40}$/);
+  assert.equal(typeof state.deliveryRuns![0].notified?.["ms-notice"], "string");
+  // The same notice again is recorded, not resent; another text is refused.
+  response = await send(notice);
+  assert.equal((await response.json()).repeated, true);
+  response = await send({ ...notice, body: "Jiný text." });
+  assert.match((await response.json()).error, /jiným textem/);
+  assert.equal(sendCalls, callsBefore + 1);
+  // A new time window is a new term: it may be announced again.
+  state = {
+    ...state,
+    deliveryRuns: state.deliveryRuns!.map((run) => ({
+      ...run,
+      windows: { "ms-notice": { from: "12:00", to: "14:00" } },
+    })),
+  };
+  sendFails = new MailSendError("Nevíme jistě.", "uncertain");
+  response = await send(notice);
+  assert.equal(response.status, 400);
+  sendFails = null;
+  assert.match(
+    (await (await send(notice)).json()).error,
+    /nemá potvrzený výsledek/,
+  );
+  // Only the owner resolves an uncertain notice.
+  const resolveNotice = {
+    kind: "mail-notice-resolve",
+    runId: "run-notice",
+    stopId: "ms-notice",
+    outcome: "sent",
+  };
+  assert.equal((await send(resolveNotice)).status, 400);
+  role = "viewer";
+  assert.equal((await send(notice)).status, 403);
+  role = "owner";
+  assert.equal((await send(resolveNotice)).status, 200);
+  assert.equal(sends.at(-1)!.status, "sent");
+  state = { ...state, deliveryRuns: [], manualStops: [] };
   // Deleting: from the app only, then also to the server's Trash; never synced again.
   role = "operator";
   const sample = state.mails[0].id;
@@ -909,6 +1003,17 @@ test("send records: one reply per message, uncertain until an owner resolves, da
     await saveCred(true);
     // Unknown message or a message of another mailbox is refused.
     await assert.rejects(begin(hash("a"), "imap-unknown"));
+    // Delivery notices need no received message, but only the exact key form.
+    await assert.rejects(begin(hash("b"), "notice-short"));
+    const noticeKey = `notice-${"c".repeat(40)}`;
+    const notice = await begin(hash("b"), noticeKey);
+    assert.equal(notice.status, "new");
+    await complete(notice.id!, "sent");
+    assert.deepEqual(await begin(hash("b"), noticeKey), {
+      status: "sent",
+      id: notice.id,
+      sameContent: true,
+    });
     const first = await begin();
     assert.equal(first.status, "new");
     // A second attempt while the first is in flight is not a new send.

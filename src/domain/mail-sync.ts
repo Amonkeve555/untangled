@@ -108,6 +108,26 @@ export const mailCommandSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
+      kind: z.literal("mail-notice"),
+      runId: z.string().regex(/^run-[a-zA-Z0-9_-]{1,100}$/),
+      stopId: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/),
+      mailboxId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
+      // Exactly what the person reviewed in the dialog.
+      to: z.email().max(320),
+      subject: z.string().trim().min(1).max(200),
+      body: z.string().min(1).max(5000),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("mail-notice-resolve"),
+      runId: z.string().regex(/^run-[a-zA-Z0-9_-]{1,100}$/),
+      stopId: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/),
+      outcome: z.enum(["sent", "failed"]),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal("mail-send-resolve"),
       mailId: z.string().regex(/^[A-Za-z0-9_-]{1,100}$/),
       outcome: z.enum(["sent", "failed"]),

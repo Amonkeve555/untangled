@@ -401,7 +401,11 @@ export class CloudStore {
         // Another window saved first (e.g. its own mail check). Mail commands are
         // re-checked by the server against the latest data, so load it and try
         // once more. A reply send is never retried: it was reviewed on this data.
-        if (response.status === 409 && command.kind !== "mail-send") {
+        if (
+          response.status === 409 &&
+          command.kind !== "mail-send" &&
+          command.kind !== "mail-notice"
+        ) {
           if (await this.refresh()) {
             ({ response, data } = await this.postMail(
               JSON.stringify({
