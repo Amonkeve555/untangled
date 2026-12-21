@@ -8,7 +8,7 @@ import {
   type MapyRouteResult,
 } from "@/domain/mapy";
 
-async function postMapy<T>(path: string, body: unknown) {
+export async function postMapy<T>(path: string, body: unknown) {
   try {
     const response = await fetch(path, {
       method: "POST",

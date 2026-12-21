@@ -36,6 +36,11 @@ Both arrays live in the workspace's residual JSON (`bh_demo_snapshots.state`), w
 
 Tests: `tests/unit/delivery-runs.test.ts` (domain rules + save/reload through the real migrations in PGlite), `tests/e2e/deliveries.spec.ts`.
 
+## Splitting among vehicles
+
+- **Rozdělit do aut** in **Zastávky bez termínu** (shown with at least one vehicle and two unscheduled orders with an address, up to 40) sends the addresses, each order's computed weight (0 when goods lack weights) and the vehicles' payloads to `/api/maps/split`. The server geocodes them and `splitStops` sorts them by direction from the departure point, starting after the widest empty angle, then fills vehicles in list order up to payload (0 = no limit) and 15 stops. Loads heavier than an empty vehicle and stops that no longer fit stay unscheduled.
+- The proposal lists each vehicle's stops and kilograms; **Vytvořit trasy na …** creates one route per used vehicle on the selected day (`run-create` named after the vehicle, `run-crew` with the vehicle, `run-assign` per order). Nothing is created without that click; each route can then be sorted as usual.
+
 ## Driver sheet (step 5)
 
 Each route has **Podklad pro řidiče** (`/deliveries?sheet=<runId>`): date, vehicle, driver (phone as `tel:` link), km, total load, then stops in driving order with customer/title, address with a **Navigovat** link (`https://mapy.com/fnc/v1/search?query=…`, documented Mapy.com URL, no API key or credits), contact phone, order number/quote, goods from the linked quote lines and the entered load. **Vytisknout** uses the browser print dialog; print CSS hides the app shell and adds blank "Převzal(a) / Podpis / Čas" lines per stop for a paper proof of delivery. Read-only view built by `src/domain/driver-sheet.ts`; nothing is saved or sent.
