@@ -176,3 +176,63 @@ test("optimize refuses one stop and reports unreachable places", async () => {
   assert.equal(response.status, 422);
   assert.match((await response.json()).error, /\S/);
 });
+
+test("time windows: the order keeps windows and reports arrivals", async () => {
+  const { timedOrder, simulateTimes } = await import("../../src/domain/mapy");
+  // 0 = yard, 1..3 = stops; 10 min (600 s) between any two points.
+  const seconds = [0, 1, 2, 3].map((from) =>
+    [0, 1, 2, 3].map((to) => (from === to ? 0 : 600)),
+  );
+  // Stop 3 must be visited first (window 7:00–7:20), stop 1 last.
+  const windows = [{ from: 600, to: 660 }, null, { from: 420, to: 440 }];
+  const order = timedOrder(seconds, windows, 420, 15, true);
+  assert.equal(order[0], 3);
+  assert.equal(order[2], 1);
+  const times = simulateTimes(seconds, windows, order, 420, 15);
+  assert.deepEqual(times.late, []);
+  assert.equal(times.arrivals[0], 430);
+  // Waits for the 10:00 window to open.
+  assert.equal(times.arrivals[2], 600);
+  // An impossible window is reported late, not dropped.
+  const tight = simulateTimes(
+    seconds,
+    [null, null, { from: 0, to: 5 }],
+    [1, 2, 3],
+    420,
+    15,
+  );
+  assert.deepEqual(tight.late, [3]);
+});
+
+test("optimize with time windows puts the early window first", async () => {
+  const xs = { Sivice: 0, A: 10, B: 20, C: 30 };
+  // Shortest is A, B, C; C has to be served by 7:35.
+  const response = await handleMapyOptimize(
+    request({
+      places: ["A", "B", "C"],
+      roundTrip: false,
+      windows: [null, null, { from: "07:00", to: "07:35" }],
+      departure: "07:00",
+      serviceMinutes: 10,
+    }),
+    options([], xs),
+  );
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.order[0], 2);
+  assert.deepEqual(body.late, []);
+  assert.equal(body.arrivals[0], "7:30");
+  assert.equal(body.currentLate, 1);
+  // Windows must match the places one to one and use HH:MM.
+  for (const extra of [
+    { windows: [null] },
+    { windows: [null, null, { from: "7", to: "8" }] },
+    { serviceMinutes: 999 },
+  ]) {
+    const bad = await handleMapyOptimize(
+      request({ places: ["A", "B", "C"], roundTrip: false, ...extra }),
+      options([], xs),
+    );
+    assert.equal(bad.status, 400);
+  }
+});

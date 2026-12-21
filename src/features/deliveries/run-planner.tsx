@@ -594,6 +594,7 @@ function RunDetail({
         error={error}
         places={stops.map(runPlace)}
         origin={origin}
+        windows={stops.map((stop) => run.windows?.[stop.id] ?? null)}
         reorderLocked={movingLocked}
         onReorder={
           stops.length === run.stops.length

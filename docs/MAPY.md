@@ -36,10 +36,14 @@ In a draft quote's calculation, **Spočítat dopravu přes Mapy.com** measures t
 - Addresses are sent to Seznam's Mapy.com API. Treat this as an external processor once real customer addresses are used.
 - The map is a static picture (no pan/zoom) so the key never reaches the browser; Mapy.com terms forbid storing or long-term caching it, so it is never saved.
 - Matrix cost: 40 credits per 10 × 10 cells, so sorting 15 stops (16 × 16 points) costs about 4 × 17 geocode credits + ~110 matrix credits.
-- Not implemented: interactive map, time windows/capacity in sorting, caching geocodes.
+- Not implemented: interactive map, capacity in sorting, caching geocodes.
 
 Tests: `tests/unit/mapy.test.ts` and `tests/unit/mapy-optimize.test.ts` use a fake provider; no real Mapy.com call is made in tests.
 
 ## Departure point
 
 Routes start (and, with the round-trip switch, end) at a departure point. The company default is `deliveryDepot` in the workspace state (residual JSON, no migration), set in Rozvozy → "Výchozí místo výjezdu firmy" through the delivery command `run-depot` (`{ value }`; empty or `Sivice` clears it). A single route can use another place through `run-origin` (`{ runId, value }`; empty or equal to the company default clears `run.origin`). `companyDepot(state)` and `runOrigin(state, run)` in `src/domain/delivery-runs.ts` resolve the effective place; route measuring, shortest order, the driver sheet and the quote transport estimate send it as `origin` (trimmed, 1–200 chars) to `/api/maps/route` and `/api/maps/optimize`. Without `origin` the server uses `Sivice`. The address field offers Mapy.com suggestions like other address fields.
+
+## Time windows in sorting
+
+`/api/maps/optimize` also accepts `windows` (one `{ from, to }` HH:MM or null per place), `departure` (HH:MM, default 07:00) and `serviceMinutes` (0–240, default 15). With at least one window it uses `timedOrder`: dynamic programming over (visited stops, last stop) that keeps the pair (total minutes late, time) and prefers less lateness, then the earliest finish (including the way back for round trips). The driver waits when early. It is a strong heuristic, not a proof of optimality. The answer adds `arrivals` (HH:MM per stop in proposed order), `late` (place indices still late) and `currentLate`. Without windows the exact shortest order (`bestOrder`) is used as before.

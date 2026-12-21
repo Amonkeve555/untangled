@@ -1090,3 +1090,18 @@
 .driver-mode-actions .driver-mode-big {
   display: flex;
 }
+.delivery-mapy-timing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 8px 0;
+}
+.delivery-mapy-timing label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.delivery-mapy-timing input {
+  max-width: 140px;
+}

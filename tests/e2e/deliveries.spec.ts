@@ -471,3 +471,53 @@ test("product weights fill the order load automatically", async ({ page }) => {
   await load.press("Enter");
   await expect(page.locator(".delivery-crew")).toContainText("300");
 });
+test("sorting respects customer time windows and shows arrivals", async ({
+  page,
+}) => {
+  let sent: Record<string, unknown> = {};
+  await page.route("**/api/maps/optimize", async (route) => {
+    sent = route.request().postDataJSON();
+    await route.fulfill({
+      json: {
+        order: [1, 0],
+        km: 30,
+        minutes: 40,
+        savedMinutes: 0,
+        roundTrip: true,
+        arrivals: ["7:30", "8:05"],
+        late: [],
+        currentLate: 1,
+      },
+    });
+  });
+  await open(page);
+  await page.getByRole("button", { name: "+ Nová trasa" }).click();
+  const select = page.getByRole("combobox", { name: "Zařadit do trasy" });
+  await select.first().selectOption({ index: 1 });
+  await select.first().selectOption({ index: 1 });
+  const runStops = page.locator(".delivery-run-detail .delivery-stop");
+  await expect(runStops).toHaveCount(2);
+  await expect(
+    page.getByRole("button", { name: "Seřadit nejkratší trasu" }),
+  ).toBeVisible();
+  const second = runStops.nth(1);
+  await second.getByRole("textbox", { name: "Čas doručení od" }).fill("7");
+  await second.getByRole("textbox", { name: "Čas doručení do" }).fill("7.40");
+  await second.getByRole("textbox", { name: "Čas doručení do" }).press("Enter");
+  await expect(page.getByLabel("Odjezd z výjezdu")).toHaveValue("07:00");
+  await page.getByLabel("Zdržení na zastávce (min)").fill("10");
+  await page
+    .getByRole("button", { name: "Seřadit podle časových oken" })
+    .click();
+  await expect(page.getByText("Všechna časová okna se stihnou.")).toBeVisible();
+  await expect(page.getByText("Současné pořadí by nestihlo 1.")).toBeVisible();
+  await expect(page.locator(".delivery-mapy-points")).toContainText(
+    "příjezd 7:30 (okno 07:00–07:40)",
+  );
+  expect(sent).toMatchObject({
+    departure: "07:00",
+    serviceMinutes: 10,
+    windows: [null, { from: "07:00", to: "07:40" }],
+  });
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});

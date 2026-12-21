@@ -1,5 +1,12 @@
 import {
   bestOrder,
+  clockMinutes,
+  mapyOptimizeRequestSchema,
+  minutesClock,
+  simulateTimes,
+  timedOrder,
+  type MapyOptimizeRequest,
+  type TimeWindow,
   deliveryOrigin,
   mapyRouteRequestSchema,
   mapySuggestRequestSchema,
@@ -281,7 +288,7 @@ async function travelMatrix(
 
 /** POST /api/maps/optimize: fastest stop order from the departure point (exact for up to 15 stops). */
 export const handleMapyOptimize = (request: Request, options: MapyOptions) =>
-  handleMapy<MapyRouteRequest>(
+  handleMapy<MapyOptimizeRequest>(
     request,
     options,
     async (input, fetcher, key) => {
@@ -292,18 +299,28 @@ export const handleMapyOptimize = (request: Request, options: MapyOptions) =>
         );
       const points = await geocodeAll(fetcher, key, input.places, input.origin);
       const matrix = await travelMatrix(fetcher, key, points);
-      const order = bestOrder(matrix.duration, input.roundTrip);
+      const windows: TimeWindow[] = (input.windows ?? []).map((window) =>
+        window
+          ? { from: clockMinutes(window.from), to: clockMinutes(window.to) }
+          : null,
+      );
+      const timed = windows.some(Boolean);
+      const start = clockMinutes(input.departure ?? "07:00"),
+        service = input.serviceMinutes ?? 15;
+      const order = timed
+        ? timedOrder(matrix.duration, windows, start, service, input.roundTrip)
+        : bestOrder(matrix.duration, input.roundTrip);
       const path = [0, ...order, ...(input.roundTrip ? [0] : [])];
       const sum = (table: number[][]) =>
         path.slice(1).reduce((total, to, i) => total + table[path[i]][to], 0);
-      const current = [
-        0,
-        ...input.places.map((_, i) => i + 1),
-        ...(input.roundTrip ? [0] : []),
-      ];
+      const stops = input.places.map((_, i) => i + 1);
+      const current = [0, ...stops, ...(input.roundTrip ? [0] : [])];
       const currentSeconds = current
         .slice(1)
         .reduce((total, to, i) => total + matrix.duration[current[i]][to], 0);
+      const times = timed
+        ? simulateTimes(matrix.duration, windows, order, start, service)
+        : null;
       return {
         order: order.map((index) => index - 1),
         km: metersToKm(sum(matrix.length)),
@@ -313,8 +330,20 @@ export const handleMapyOptimize = (request: Request, options: MapyOptions) =>
           Math.round((currentSeconds - sum(matrix.duration)) / 60),
         ),
         roundTrip: input.roundTrip,
+        ...(times && {
+          arrivals: times.arrivals.map(minutesClock),
+          late: times.late.map((node) => node - 1),
+          currentLate: simulateTimes(
+            matrix.duration,
+            windows,
+            stops,
+            start,
+            service,
+          ).late.length,
+        }),
       };
     },
+    mapyOptimizeRequestSchema,
   );
 
 /** POST /api/maps/suggest: address suggestions while typing (Czech addresses and places). */
