@@ -36,7 +36,7 @@ In a draft quote's calculation, **Spočítat dopravu přes Mapy.com** measures t
 - Addresses are sent to Seznam's Mapy.com API. Treat this as an external processor once real customer addresses are used.
 - The map is a static picture (no pan/zoom) so the key never reaches the browser; Mapy.com terms forbid storing or long-term caching it, so it is never saved.
 - Matrix cost: 40 credits per 10 × 10 cells, so sorting 15 stops (16 × 16 points) costs about 4 × 17 geocode credits + ~110 matrix credits.
-- Not implemented: interactive map, capacity in sorting, caching geocodes.
+- Not implemented: capacity in sorting, caching geocodes.
 
 Tests: `tests/unit/mapy.test.ts` and `tests/unit/mapy-optimize.test.ts` use a fake provider; no real Mapy.com call is made in tests.
 
@@ -51,3 +51,7 @@ Routes start (and, with the round-trip switch, end) at a departure point. The co
 ## Split among vehicles
 
 `POST /api/maps/split` takes `places` (2–40), `kgs` (same length), `capacities` (1–10 vehicles, 0 = no limit) and optional `origin`; it geocodes every place (4 credits each) and returns `groups` (place indices per vehicle), `kg` per vehicle and `unassigned`. See docs/DELIVERY_RUNS.md.
+
+## Interactive map
+
+After **Spočítat přes Mapy.com**, **Zobrazit mapu** replaces the static picture with a Leaflet map (loaded on demand, `src/features/deliveries/route-map.tsx`): route line, S + numbered markers, zoom and pan. Tiles (basic mapset, 256 px, 1 credit each) load through `GET /api/maps/tile/{z}/{x}/{y}?exp=&sig=` (`src/server/maps/tiles.ts`): `/api/maps/route` returns a token signed with HMAC-SHA256 keyed by `MAPY_API_KEY`, valid 2–3 hours with the expiry rounded to the hour so URLs repeat and the browser cache (private, one week) saves credits. The proxy needs no session lookup per tile, checks token and tile coordinates (zoom ≤ 19) and never exposes the key. Attribution: Mapy.com logo (`https://api.mapy.com/img/api/logo.svg`, 30 px, link to mapy.com) and "© Seznam.cz a.s. a další" linking to https://api.mapy.com/copyright, as required by the attribution rules.

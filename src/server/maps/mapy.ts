@@ -17,6 +17,7 @@ import {
   metersToKm,
   routePoints,
   routeLine,
+  simplifyLine,
   routeQuery,
   staticMapQuery,
   suggestionValue,
@@ -25,6 +26,7 @@ import {
   type MapySuggestRequest,
 } from "@/domain/mapy";
 import { z } from "zod";
+import { tileToken } from "./tiles";
 import { sameOrigin } from "@/server/supabase/config";
 
 const api = "https://api.mapy.com/v1";
@@ -227,6 +229,8 @@ export const handleMapyRoute = (request: Request, options: MapyOptions) =>
         points,
         webUrl: mapyWebRouteUrl(points),
         mapImage: await staticMap(fetcher, key, points, route.geometry),
+        line: simplifyLine(routeLine(route.geometry), 500),
+        tiles: tileToken(key),
       };
     },
   );

@@ -564,3 +564,67 @@ test("unscheduled stops split into routes per vehicle after review", async ({
   );
   await expect(page.locator(".delivery-crew")).toContainText("Avia");
 });
+test("measured route opens as an interactive map on request", async ({
+  page,
+}) => {
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=",
+    "base64",
+  );
+  let tiles = 0;
+  await page.route("**/api/maps/tile/**", async (route) => {
+    tiles++;
+    expect(route.request().url()).toContain("sig=abc");
+    await route.fulfill({ body: png, contentType: "image/png" });
+  });
+  await page.route("https://api.mapy.com/**", (route) =>
+    route.fulfill({
+      body: "<svg xmlns='http://www.w3.org/2000/svg'/>",
+      contentType: "image/svg+xml",
+    }),
+  );
+  await page.route("**/api/maps/route", (route) =>
+    route.fulfill({
+      json: {
+        km: 30,
+        minutes: 35,
+        roundTrip: true,
+        points: [
+          { query: "Sivice", label: "Sivice", lon: 16.78, lat: 49.2 },
+          { query: "Brno", label: "Brno", lon: 16.61, lat: 49.19 },
+          { query: "Sivice", label: "Sivice", lon: 16.78, lat: 49.2 },
+        ],
+        webUrl: "https://mapy.com/fnc/v1/route?x=1",
+        mapImage: null,
+        line: [
+          [16.78, 49.2],
+          [16.61, 49.19],
+          [16.78, 49.2],
+        ],
+        tiles: { exp: 9999999999, sig: "abc" },
+      },
+    }),
+  );
+  await open(page);
+  await page
+    .getByRole("button", { name: "Zařadit do plánu Petr Novák", exact: true })
+    .click();
+  await page.getByRole("button", { name: "+ Nová trasa" }).click();
+  await page
+    .getByRole("combobox", { name: "Zařadit do trasy" })
+    .last()
+    .selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Spočítat přes Mapy.com" }).click();
+  await page.getByRole("button", { name: "Zobrazit mapu" }).click();
+  const map = page.getByRole("region", { name: "Interaktivní mapa trasy" });
+  await expect(map).toBeVisible();
+  await expect(map.locator(".leaflet-marker-icon")).toHaveCount(2);
+  await expect(
+    map.getByRole("link", { name: /Seznam\.cz a\.s\./ }),
+  ).toHaveAttribute("href", "https://api.mapy.com/copyright");
+  await expect(map.locator(".leaflet-tile-loaded").first()).toBeVisible();
+  expect(tiles).toBeGreaterThan(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Zobrazit obrázek mapy" }).click();
+  await expect(map).toHaveCount(0);
+});
