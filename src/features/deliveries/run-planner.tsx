@@ -13,11 +13,12 @@ import {
   runPlace,
   runStops,
   shiftDate,
+  stopLoad,
   windowConflicts,
   type DeliveryRun,
 } from "@/domain/delivery-runs";
 import { StopCard } from "./stop-card";
-import { LoadInput, RunCrew, VehicleManager } from "./run-crew";
+import { LoadInput, RunCrew, VehicleManager, WeightManager } from "./run-crew";
 import { DistanceForm } from "./distance-form";
 import { deliveryOrigin } from "@/domain/mapy";
 import { OriginEditor } from "./origin-editor";
@@ -196,6 +197,7 @@ export function RunPlanner({
         blocked={blocked}
         onRun={onRun}
       />
+      <WeightManager state={state} blocked={blocked} onRun={onRun} />
       {(upcoming.length > 0 || history.length > 0) && (
         <div className="delivery-run-lists">
           {upcoming.length > 0 && (
@@ -298,6 +300,10 @@ function RunDetail({
   onDeleted(): void;
 }) {
   const stops = runStops(state, run);
+  const autoLoad = (id: string) => {
+    const load = stopLoad(state, { ...run, loads: {} }, id);
+    return load?.kg ?? null;
+  };
   const origin = runOrigin(state, run);
   const conflicts = windowConflicts(run);
   const movingLocked = stops.some(
@@ -467,6 +473,7 @@ function RunDetail({
                   <LoadInput
                     run={run}
                     stopId={stop.id}
+                    auto={autoLoad(stop.id)}
                     blocked={blocked}
                     onRun={onRun}
                   />
@@ -520,6 +527,7 @@ function RunDetail({
                   <LoadInput
                     run={run}
                     stopId={stop.id}
+                    auto={autoLoad(stop.id)}
                     blocked={blocked}
                     onRun={onRun}
                   />

@@ -319,6 +319,10 @@ export const demoSchema = z
     /** Company yard where delivery routes start and end by default. */
     deliveryDepot: z.string().trim().max(200).optional(),
     deliveryProofs: z.record(stopId, deliveryProofSchema).optional(),
+    /** Kilograms per unit of a catalog product, used to compute route loads. */
+    productWeights: z
+      .record(z.string().max(120), z.number().nonnegative().max(100000))
+      .optional(),
   })
   .passthrough()
   .superRefine((state, ctx) => {

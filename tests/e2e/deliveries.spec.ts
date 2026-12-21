@@ -438,3 +438,36 @@ test("driver mode on a phone: depart, deliver, confirm who took it", async ({
       animations: "disabled",
     });
 });
+test("product weights fill the order load automatically", async ({ page }) => {
+  await open(page);
+  await page
+    .getByRole("button", { name: "Zařadit do plánu Petr Novák", exact: true })
+    .click();
+  await page.getByRole("button", { name: "+ Nová trasa" }).click();
+  await page
+    .getByRole("combobox", { name: "Zařadit do trasy" })
+    .last()
+    .selectOption({ index: 1 });
+  const load = page
+    .locator(".delivery-run-detail .delivery-stop")
+    .first()
+    .getByRole("textbox", { name: "Hmotnost" });
+  await expect(load).toHaveAttribute("placeholder", "kg");
+  await page.getByText(/Hmotnosti zboží \(0 z \d\)/).click();
+  const weight = (name: string) =>
+    page.getByRole("textbox", { name: new RegExp(`^Hmotnost ${name}`) });
+  await weight("Terasové prkno modřín").fill("12");
+  await weight("Terasové prkno modřín").press("Enter");
+  await expect(page.getByText(/Hmotnosti zboží \(1 z/)).toBeVisible();
+  // One item still without weight: nothing is computed yet.
+  await expect(load).toHaveAttribute("placeholder", "kg");
+  await weight("Montážní vruty").fill("1,5");
+  await weight("Montážní vruty").press("Enter");
+  await expect(load).toHaveAttribute("placeholder", "267 (ze zboží)");
+  await expect(page.locator(".delivery-crew")).toContainText("267");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  // A typed weight wins over the computed one.
+  await load.fill("300");
+  await load.press("Enter");
+  await expect(page.locator(".delivery-crew")).toContainText("300");
+});

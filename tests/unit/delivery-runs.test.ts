@@ -315,3 +315,105 @@ test("company departure point and per-run override", async () => {
     run(state, { kind: "run-origin", runId: "nope", value: "Brno" }),
   );
 });
+
+test("product weights compute order loads; entered kilograms win", async () => {
+  const { runLoad, stopLoad, orderWeight } =
+    await import("../../src/domain/delivery-runs");
+  const { driverSheet } = await import("../../src/domain/driver-sheet");
+  const { ensureDemoQuote } = await import("../../src/domain/inbox");
+  const { getProducts, lineProduct } =
+    await import("../../src/demo/case-adapter");
+  const { applyCaseCommand } = await import("../../src/domain/cases");
+  let base = ensureDemoQuote(createDemoState(), "demo-mail-1").state;
+  for (const kind of ["approve-quote", "confirm"] as const)
+    base = applyCaseCommand(base, { kind, quoteId: "N-1001" });
+  base = normalizeCaseState(base);
+  const quote = base.quotes.find((quote) => quote.id === "N-1001")!;
+  const order = base.orders.find((order) => order.quoteId === "N-1001")!;
+  assert.ok(order.id);
+  const products = getProducts(base);
+  const goods = quote.lines
+    .map((line) => lineProduct(line, base))
+    .filter((product) => !product.service);
+  const service = products.find((product) => product.service)!;
+  assert.ok(goods.length >= 2);
+  let state = normalizeCaseState(base);
+  assert.equal(orderWeight(state, "N-1001")!.missing.length, goods.length);
+  // Weights for all goods but one: still incomplete, so no computed load.
+  state = run(
+    state,
+    ...goods.slice(1).map((product): DeliveryCommand => ({
+      kind: "delivery-weight",
+      productId: product.id,
+      value: "2,5",
+    })),
+  );
+  assert.deepEqual(orderWeight(state, "N-1001")!.missing, [goods[0].name]);
+  state = run(state, {
+    kind: "delivery-weight",
+    productId: goods[0].id,
+    value: "12",
+  });
+  const expected =
+    Math.round(
+      quote.lines.reduce((sum, line) => {
+        const product = goods.find(
+          (item) => item.id === lineProduct(line, base).id,
+        );
+        return product
+          ? sum + line.qty * (product === goods[0] ? 12 : 2.5)
+          : sum;
+      }, 0) * 10,
+    ) / 10;
+  assert.deepEqual(orderWeight(state, "N-1001"), {
+    kg: expected,
+    missing: [],
+  });
+  {
+    state = run(
+      state,
+      { kind: "run-create", runId: "run-w", date: "2026-12-22", name: "" },
+      {
+        kind: "stop-save",
+        runId: "run-w",
+        stop: { ...manual, id: "ms-w" },
+      },
+    );
+    const withOrder = structuredClone(state);
+    const target = withOrder.deliveryRuns!.find((r) => r.id === "run-w")!;
+    target.stops = [order.id!, "ms-w"];
+    assert.deepEqual(stopLoad(withOrder, target, order.id!), {
+      kg: expected,
+      auto: true,
+    });
+    assert.equal(stopLoad(withOrder, target, "ms-w"), null);
+    assert.equal(runLoad(withOrder, target).missing, 1);
+    target.loads = { [order.id!]: 7 };
+    assert.deepEqual(stopLoad(withOrder, target, order.id!), {
+      kg: 7,
+      auto: false,
+    });
+    assert.equal(runLoad(withOrder, target).kg, 7);
+    // The sheet reads the same per-stop load (unplanned orders are pruned there).
+    target.loads = { ...target.loads, "ms-w": 3 };
+    assert.equal(
+      driverSheet(withOrder, "run-w")!.stops.find((stop) => stop.id === "ms-w")!
+        .kg,
+      3,
+    );
+  }
+  // Empty value clears; services and unknown goods are refused.
+  state = run(state, {
+    kind: "delivery-weight",
+    productId: goods[0].id,
+    value: "",
+  });
+  assert.equal(state.productWeights![goods[0].id], undefined);
+  for (const command of [
+    { kind: "delivery-weight", productId: service.id, value: "1" },
+    { kind: "delivery-weight", productId: "nope", value: "1" },
+    { kind: "delivery-weight", productId: goods[0].id, value: "-1" },
+  ] as DeliveryCommand[])
+    assert.throws(() => run(state, command));
+  assert.ok(demoSchema.safeParse(state).success);
+});

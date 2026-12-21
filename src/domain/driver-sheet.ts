@@ -7,6 +7,7 @@ import {
   runLoad,
   runOrigin,
   runStops,
+  stopLoad,
   type DeliveryRun,
 } from "./delivery-runs";
 
@@ -64,7 +65,7 @@ export function driverSheet(source: DemoState, runId: string) {
   if (!run) return null;
   const load = runLoad(state, run);
   const stops = runStops(state, run).map((stop): SheetStop => {
-    const kg = run.loads?.[stop.id] ?? null;
+    const kg = stopLoad(state, run, stop.id)?.kg ?? null;
     const slot = run.windows?.[stop.id];
     const window = slot
       ? `${slot.from.replace(/^0(\d)/, "$1")}–${slot.to.replace(/^0(\d)/, "$1")}`

@@ -6,24 +6,75 @@ import {
   vehicleSchema,
   type DemoState,
 } from "@/demo/schema";
-import { normalizeCaseState } from "@/demo/case-adapter";
+import {
+  getProducts,
+  lineProduct,
+  normalizeCaseState,
+} from "@/demo/case-adapter";
 import { parseCaseNumber } from "./cases";
 
 export type DeliveryRun = NonNullable<DemoState["deliveryRuns"]>[number];
 export type ManualStop = NonNullable<DemoState["manualStops"]>[number];
 export type Vehicle = NonNullable<DemoState["vehicles"]>[number];
 
-/** Entered load of a route and the vehicle's limit (0 = not set). */
+/**
+ * Weight of an order from its quote lines and the product weights (kg per
+ * unit). Services are skipped; `missing` lists goods without a weight.
+ */
+export function orderWeight(state: DemoState, quoteId: string | undefined) {
+  const quote = state.quotes.find((quote) => quote.id === quoteId);
+  if (!quote) return null;
+  let kg = 0;
+  const missing: string[] = [];
+  for (const line of quote.lines) {
+    let product;
+    try {
+      product = lineProduct(line, state);
+    } catch {
+      continue;
+    }
+    if (product.service) continue;
+    const perUnit = state.productWeights?.[product.id];
+    if (perUnit === undefined) missing.push(product.name);
+    else kg += perUnit * line.qty;
+  }
+  return { kg: Math.round(kg * 10) / 10, missing };
+}
+
+/**
+ * Load of one stop: the kilograms entered by hand win, otherwise an order's
+ * weight computed from its goods (only when every item has a weight).
+ */
+export function stopLoad(
+  state: DemoState,
+  run: DeliveryRun,
+  stopId: string,
+): { kg: number; auto: boolean } | null {
+  const entered = run.loads?.[stopId];
+  if (entered !== undefined) return { kg: entered, auto: false };
+  const order = state.orders.find((order) => order.id === stopId);
+  const weight = order ? orderWeight(state, order.quoteId) : null;
+  return weight && !weight.missing.length
+    ? { kg: weight.kg, auto: true }
+    : null;
+}
+
+/** Goods that can carry a weight (no services), for the weights list. */
+export const weighedProducts = (state: DemoState) =>
+  getProducts(state).filter((product) => !product.service);
+
+/** Load of a route (entered or computed per stop) and the vehicle's limit (0 = not set). */
 export function runLoad(state: DemoState, run: DeliveryRun) {
   const vehicle = state.vehicles?.find((v) => v.id === run.vehicleId) ?? null;
-  const kg = run.stops.reduce((sum, id) => sum + (run.loads?.[id] ?? 0), 0);
+  const loads = run.stops.map((id) => stopLoad(state, run, id));
+  const kg = loads.reduce((sum, load) => sum + (load?.kg ?? 0), 0);
   const capacity = vehicle?.capacityKg ?? 0;
   return {
     vehicle,
     kg: Math.round(kg * 10) / 10,
     capacity,
     over: capacity > 0 && kg > capacity,
-    missing: run.stops.filter((id) => run.loads?.[id] === undefined).length,
+    missing: loads.filter((load) => !load).length,
   };
 }
 /** Other routes on the same day that use the same vehicle. */
@@ -183,6 +234,13 @@ export const runCommandSchema = z.discriminatedUnion("kind", [
       kind: z.literal("run-load"),
       runId,
       stopId: id,
+      value: z.string().max(30),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("delivery-weight"),
+      productId: z.string().max(120),
       value: z.string().max(30),
     })
     .strict(),
@@ -394,6 +452,25 @@ export function applyRunCommand(
       }
       run.loads = loads;
       return done(state);
+    }
+    case "delivery-weight": {
+      const product = weighedProducts(state).find(
+        (product) => product.id === command.productId,
+      );
+      if (!product) throw new Error("Zboží už v ceníku není.");
+      const weights = { ...state.productWeights };
+      if (!command.value.trim()) delete weights[product.id];
+      else {
+        let kg: number;
+        try {
+          kg = parseCaseNumber(command.value);
+        } catch {
+          throw new Error("Zadejte hmotnost v kg jako nezáporné číslo.");
+        }
+        if (kg > 100000) throw new Error("Hmotnost je příliš vysoká.");
+        weights[product.id] = kg;
+      }
+      return done({ ...state, productWeights: weights });
     }
     case "run-window": {
       const run = find(command.runId);
