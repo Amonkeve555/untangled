@@ -13,6 +13,7 @@ export function DistanceForm({
   onReset,
   places,
   origin,
+  windows,
   onReorder,
   reorderLocked,
 }: {
@@ -27,6 +28,7 @@ export function DistanceForm({
   places: string[];
   /** Where the run departs from. */
   origin: string;
+  windows?: ({ from: string; to: string } | null)[];
   onReorder?(order: number[]): void;
   reorderLocked?: boolean;
 }) {
@@ -111,6 +113,7 @@ export function DistanceForm({
       <MapyRoute
         places={places}
         origin={origin}
+        windows={windows}
         disabled={busy || error}
         onUse={onChange}
         onReorder={onReorder}

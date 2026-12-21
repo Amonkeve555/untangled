@@ -18,6 +18,25 @@ export const mapyRouteRequestSchema = z
   .strict();
 export type MapyRouteRequest = z.infer<typeof mapyRouteRequestSchema>;
 
+const clock = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+/** Sorting may also respect customer time windows (one entry per place, or null). */
+export const mapyOptimizeRequestSchema = mapyRouteRequestSchema
+  .extend({
+    windows: z
+      .array(z.object({ from: clock, to: clock }).strict().nullable())
+      .max(maxRouteStops)
+      .optional(),
+    /** Departure from the origin, HH:MM. */
+    departure: clock.optional(),
+    /** Minutes spent unloading at each stop. */
+    serviceMinutes: z.number().int().min(0).max(240).optional(),
+  })
+  .strict()
+  .refine(
+    (input) => !input.windows || input.windows.length === input.places.length,
+  );
+export type MapyOptimizeRequest = z.infer<typeof mapyOptimizeRequestSchema>;
+
 /** Address autocomplete: at least 3 characters, Mapy.com caps queries at 150. */
 export const mapySuggestRequestSchema = z
   .object({ query: z.string().trim().min(3).max(150) })
@@ -62,6 +81,12 @@ export type MapyOptimizeResult = {
   minutes: number;
   savedMinutes: number;
   roundTrip: boolean;
+  /** With time windows: planned arrival (HH:MM) per stop in the proposed order. */
+  arrivals?: string[];
+  /** With time windows: places (indices) reached after their window closes. */
+  late?: number[];
+  /** With time windows: how many stops the current order would miss. */
+  currentLate?: number;
 };
 
 const coord = (point: { lon: number; lat: number }) =>
@@ -254,6 +279,123 @@ export function bestOrder(cost: number[][], roundTrip: boolean): number[] {
     const value = best[full * n + last] + (roundTrip ? cost[last + 1][0] : 0);
     if (value < total) {
       total = value;
+      end = last;
+    }
+  }
+  const order: number[] = [];
+  let mask = full,
+    node = end;
+  while (node >= 0) {
+    order.unshift(node + 1);
+    const before = prev[mask * n + node];
+    mask &= ~(1 << node);
+    node = before;
+  }
+  return order;
+}
+
+export const clockMinutes = (value: string) => {
+  const [hours, minutes] = value.split(":").map(Number);
+  return hours * 60 + minutes;
+};
+export const minutesClock = (value: number) => {
+  const day = ((Math.round(value) % 1440) + 1440) % 1440;
+  return `${Math.floor(day / 60)}:${String(day % 60).padStart(2, "0")}`;
+};
+export type TimeWindow = { from: number; to: number } | null;
+
+/**
+ * Drives the stops (nodes 1..n) in `order` from the origin (node 0) leaving at
+ * `start` minutes: waits for a window to open, unloads `service` minutes.
+ */
+export function simulateTimes(
+  seconds: number[][],
+  windows: TimeWindow[],
+  order: number[],
+  start: number,
+  service: number,
+) {
+  let time = start,
+    at = 0,
+    lateMinutes = 0;
+  const arrivals: number[] = [],
+    late: number[] = [];
+  for (const node of order) {
+    const arrive = time + seconds[at][node] / 60;
+    const window = windows[node - 1];
+    arrivals.push(window ? Math.max(arrive, window.from) : arrive);
+    if (window && arrive > window.to) {
+      late.push(node);
+      lateMinutes += arrive - window.to;
+    }
+    time = (window ? Math.max(arrive, window.from) : arrive) + service;
+    at = node;
+  }
+  return { arrivals, late, lateMinutes, end: time };
+}
+
+/**
+ * Visiting order that first keeps customer time windows (least total lateness)
+ * and then finishes earliest. Dynamic programming over (visited set, last stop)
+ * keeping the best (lateness, time) pair, so it is a strong heuristic rather
+ * than a proof of optimality; the person reviews the proposal.
+ */
+export function timedOrder(
+  seconds: number[][],
+  windows: TimeWindow[],
+  start: number,
+  service: number,
+  roundTrip: boolean,
+): number[] {
+  const n = seconds.length - 1;
+  if (n <= 1) return n === 1 ? [1] : [];
+  const full = (1 << n) - 1;
+  const late = new Float64Array((full + 1) * n).fill(Infinity);
+  const time = new Float64Array((full + 1) * n).fill(Infinity);
+  const prev = new Int8Array((full + 1) * n).fill(-1);
+  const better = (l: number, t: number, index: number) =>
+    l < late[index] - 1e-9 ||
+    (Math.abs(l - late[index]) < 1e-9 && t < time[index]);
+  const visit = (from: number, node: number, l: number, t: number) => {
+    const arrive = t + seconds[from][node] / 60;
+    const window = windows[node - 1];
+    return {
+      late: l + (window ? Math.max(0, arrive - window.to) : 0),
+      time: (window ? Math.max(arrive, window.from) : arrive) + service,
+    };
+  };
+  for (let i = 0; i < n; i++) {
+    const next = visit(0, i + 1, 0, start);
+    late[(1 << i) * n + i] = next.late;
+    time[(1 << i) * n + i] = next.time;
+  }
+  for (let mask = 1; mask <= full; mask++)
+    for (let last = 0; last < n; last++) {
+      const index = mask * n + last;
+      if (!(mask & (1 << last)) || late[index] === Infinity) continue;
+      for (let node = 0; node < n; node++) {
+        if (mask & (1 << node)) continue;
+        const next = visit(last + 1, node + 1, late[index], time[index]);
+        const target = (mask | (1 << node)) * n + node;
+        if (better(next.late, next.time, target)) {
+          late[target] = next.late;
+          time[target] = next.time;
+          prev[target] = last;
+        }
+      }
+    }
+  let end = 0,
+    bestLate = Infinity,
+    bestTime = Infinity;
+  for (let last = 0; last < n; last++) {
+    const index = full * n + last;
+    const finish = time[index] + (roundTrip ? seconds[last + 1][0] / 60 : 0);
+    if (
+      late[index] < bestLate - 1e-9 ||
+      (Math.abs(late[index] - bestLate) < 1e-9 && finish < bestTime)
+    ) {
+      bestLate = late[index];
+      bestTime = finish;
       end = last;
     }
   }
