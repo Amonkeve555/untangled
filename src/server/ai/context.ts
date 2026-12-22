@@ -1,5 +1,11 @@
 import type { DemoState } from "@/demo/schema";
 import fixtures from "@/demo/fixtures.json";
+import {
+  attentionMails,
+  caseSteps,
+  operationsSummary,
+} from "@/domain/dashboard";
+import { pragueDate } from "@/domain/delivery-runs";
 
 /** Upper bound for the serialized company context sent to the provider. */
 export const MAX_CONTEXT_CHARS = 24_000;
@@ -14,7 +20,7 @@ const clip = (value: unknown, max = 300) => {
  * contacts (personal data), private documents, internal approvals, mailbox
  * account metadata and anything resembling credentials.
  */
-export function workspaceContext(state: DemoState) {
+export function workspaceContext(state: DemoState, today = pragueDate()) {
   const products = new Map(
     (state.products ?? []).map((product) => [product.id, product]),
   );
@@ -30,7 +36,35 @@ export function workspaceContext(state: DemoState) {
       price: line.price,
     };
   };
+  const operations = operationsSummary(state, today);
   const context = {
+    // The dashboard's own ordering: what a person should handle first.
+    today: {
+      date: today,
+      mailToHandle: attentionMails(state, today)
+        .slice(0, 10)
+        .map((mail) => ({
+          id: mail.id,
+          from: clip(mail.sender, 120),
+          subject: clip(mail.subject, 160),
+          priority: mail.priority ?? undefined,
+          unread: mail.unread,
+          inquiry: mail.inquiry,
+          waitingDays: mail.days ?? undefined,
+        })),
+      nextSteps: caseSteps(state, today)
+        .slice(0, 10)
+        .map((step) => ({
+          id: step.id,
+          customer: clip(step.customer, 120),
+          subject: clip(step.subject, 160),
+          step: step.step,
+          waiting: step.waiting,
+          deadline: step.due?.date,
+        })),
+      deliveries: operations.delivery.today,
+      routeWarnings: operations.warnings.slice(0, 10).map((w) => clip(w, 200)),
+    },
     quotes: state.quotes.slice(-60).map((quote) => ({
       id: quote.id,
       customer: clip(quote.customer, 120),
@@ -47,6 +81,7 @@ export function workspaceContext(state: DemoState) {
       number: order.number,
       status: order.status,
       quoteId: order.quoteId,
+      deadline: order.dueDate,
     })),
     stock: state.stock.slice(0, 200).map((item) => ({
       name: clip(item.name, 120),

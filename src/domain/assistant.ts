@@ -1,8 +1,12 @@
 import { demoSchema, type DemoState } from "@/demo/schema";
 import { z } from "zod";
+import { pragueDate } from "@/domain/delivery-runs";
+import { dayCount } from "@/domain/next-step";
 import {
-  dashboardSummary,
+  attentionMails,
+  caseSteps,
   formatMoney,
+  operationsSummary,
   pipelineRows,
   sumNet,
 } from "@/domain/dashboard";
@@ -12,7 +16,51 @@ export const chatPrompts = [
   "Kdo čeká na odpověď?",
   "Jaké jsou rozvozy?",
 ];
-export function answerDemoQuestion(question: string, state: DemoState) {
+/** Items the assistant names before it says how many more there are. */
+const ANSWER_LIMIT = 3;
+function listed(title: string, items: string[], empty: string) {
+  if (!items.length) return `${title}: ${empty}.`;
+  const rest = items.length - ANSWER_LIMIT;
+  return [
+    `${title}: ${items.length}`,
+    ...items.slice(0, ANSWER_LIMIT).map((item) => `• ${item}`),
+    ...(rest > 0 ? [`• a další: ${rest}`] : []),
+  ].join("\n");
+}
+const mailItems = (state: DemoState, today: string) =>
+  attentionMails(state, today).map(
+    (mail) =>
+      `${mail.sender} – ${mail.subject}${mail.days ? ` (čeká ${dayCount(mail.days)})` : ""}`,
+  );
+/** The dashboard's own lists in words, so both always say the same. */
+function todayAnswer(state: DemoState, today: string) {
+  const operations = operationsSummary(state, today);
+  const { delivery, purchases } = operations;
+  return [
+    listed("Nevyřízené e-maily", mailItems(state, today), "žádné"),
+    listed(
+      "Zakázky čekající na váš krok",
+      caseSteps(state, today)
+        .filter((step) => !step.waiting || step.due?.tone === "late")
+        .map(
+          (step) =>
+            `${step.step}: ${step.subject}, ${step.customer}${step.due ? ` (${step.due.label.toLocaleLowerCase("cs")})` : ""}`,
+        ),
+      "žádné",
+    ),
+    delivery.today.stops
+      ? `Dnešní rozvoz: hotovo ${delivery.today.done} z ${delivery.today.stops}.`
+      : "Dnešní rozvoz: žádný.",
+    ...operations.warnings.map((warning) => `• Pozor, ${warning}`),
+    `Pod minimem na skladě: ${operations.lowStock.join(", ") || "nic"}.`,
+    `Nákupy ke schválení: ${purchases.proposed}.`,
+  ].join("\n");
+}
+export function answerDemoQuestion(
+  question: string,
+  state: DemoState,
+  today = pragueDate(),
+) {
   const normalized = question.toLocaleLowerCase("cs");
   const includes = (...words: string[]) =>
     words.some((word) => normalized.includes(word));
@@ -33,13 +81,7 @@ export function answerDemoQuestion(question: string, state: DemoState) {
       ".";
     tab = 3;
   } else if (includes("email", "e-mail", "odpově", "poptáv", "pošt")) {
-    a =
-      "Nevyřízené e-maily: " +
-      (state.mails
-        .filter((m) => !m.sent)
-        .map((m) => `${m.from} — ${m.subject}`)
-        .join("; ") || "žádné") +
-      ".";
+    a = listed("Nevyřízené e-maily", mailItems(state, today), "žádné");
     tab = 1;
   } else if (includes("rozvoz", "doruč", "logistik", "tras")) {
     a =
@@ -64,8 +106,7 @@ export function answerDemoQuestion(question: string, state: DemoState) {
       ".";
     tab = 11;
   } else if (includes("dnes", "pozornost", "přehled")) {
-    const summary = dashboardSummary(state);
-    a = `Nevyřízené e-maily: ${summary.pending}. Nízké zásoby: ${summary.lowStock}. Plánované zastávky: ${summary.stops}. Nákupní návrhy ke schválení: ${state.purchases.filter((p) => !p.approved).length}.`;
+    a = todayAnswer(state, today);
   } else
     a =
       "Toto je ukázkový chat založený na pravidlech, nikoli živý jazykový model. Zkuste se zeptat na e-maily, zakázky, sklad, nákup nebo rozvozy.";
