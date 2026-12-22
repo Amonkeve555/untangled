@@ -26,6 +26,7 @@ export function orderSignature(state: DemoState, id: string) {
     order.status,
     order.quoteId ?? null,
     orderIsPlanned(normalized, id),
+    order.dueDate ?? null,
   ]);
 }
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/);
@@ -37,6 +38,15 @@ const fields = z
   })
   .strict();
 const target = { orderId: id, expected: z.string().max(8000) };
+const calendarDate = z
+  .string()
+  .regex(/^20\d{2}-\d{2}-\d{2}$/, "Zadejte platné datum.")
+  .refine((value) => {
+    const date = new Date(`${value}T12:00:00Z`);
+    return (
+      !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value
+    );
+  }, "Zadejte platné datum.");
 export const orderCommandSchema = z.discriminatedUnion("kind", [
   z
     .object({
@@ -52,6 +62,14 @@ export const orderCommandSchema = z.discriminatedUnion("kind", [
       kind: z.literal("order-ready"),
       ...target,
       acknowledged: z.literal(true),
+    })
+    .strict(),
+  // The deadline applies to standalone and quotation-linked orders alike.
+  z
+    .object({
+      kind: z.literal("order-due"),
+      ...target,
+      dueDate: calendarDate.nullable(),
     })
     .strict(),
 ]);
@@ -92,6 +110,27 @@ export function applyOrderCommand(
   }
   const order = state.orders.find((order) => order.id === command.orderId);
   if (!order) throw new Error("Zakázka už není dostupná.");
+  if (command.kind === "order-due") {
+    if (orderSignature(state, command.orderId) !== command.expected)
+      throw new Error(
+        "Zakázka se změnila. Zkontrolujte aktuální údaje a stav.",
+      );
+    if (order.status === "Dokončeno")
+      throw new Error("U dokončené zakázky už termín nelze změnit.");
+    if ((order.dueDate ?? null) === command.dueDate) return state;
+    if (command.dueDate) order.dueDate = command.dueDate;
+    else delete order.dueDate;
+    order.deliveryEvents = [
+      ...(order.deliveryEvents ?? []),
+      {
+        date,
+        text: command.dueDate
+          ? `Termín dodání nastaven na ${new Date(`${command.dueDate}T12:00:00Z`).toLocaleDateString("cs-CZ", { timeZone: "UTC" })}`
+          : "Termín dodání zrušen",
+      },
+    ];
+    return demoSchema.parse(state);
+  }
   if (order.quoteId)
     throw new Error("Zakázku s nabídkou spravujte v jejím detailu kalkulace.");
   if (orderSignature(state, command.orderId) !== command.expected)

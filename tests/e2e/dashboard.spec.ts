@@ -188,6 +188,33 @@ test("today view ranks urgent mail and shows next steps of cases, purchases and 
   await steps.first().click();
   await expect(page).toHaveURL(/\/orders\/demo-order-1$/);
 });
+test("a deadline set in an order reaches the dashboard and the order list", async ({
+  page,
+}) => {
+  await page.goto("/orders");
+  await page.getByRole("link", { name: "KVH hranoly", exact: true }).click();
+  const card = page.locator(".due-card");
+  await card.getByLabel("Dodat nejpozději").fill("2026-01-05");
+  await card.getByRole("button", { name: "Uložit termín" }).click();
+  await expect(card.getByRole("status")).toHaveText("Termín uložen.");
+  await expect(card.locator(".due-tag")).toHaveText(/^Po termínu/);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+  await page.goto("/orders");
+  await expect(page.locator("tbody .due-tag")).toHaveText([/^Po termínu/]);
+  await page.goto("/");
+  await expect(page.locator(".steps-card .attention-row").first()).toHaveText(
+    /KVH hranoly.*Zajistit materiál.*Po termínu/,
+  );
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "✦ AI asistent" }).click();
+  await page.getByText("Co dnes vyžaduje pozornost?").first().click();
+  await expect(page.locator(".chat-answer").last()).toContainText(
+    "Zajistit materiál: KVH hranoly",
+  );
+});
 test("pipeline search, stage links, list and case deep links use the same snapshot", async ({
   page,
 }) => {

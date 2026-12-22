@@ -1,4 +1,7 @@
 "use client";
+import { DueDateCard } from "@/features/orders/due-date";
+import { normalizeRuns, pragueDate } from "@/domain/delivery-runs";
+import { nextStep } from "@/domain/next-step";
 import Link from "next/link";
 import type { CaseViewProps } from "./types";
 import { CaseOverview } from "./overview";
@@ -240,16 +243,7 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
       )}
     </div>
   );
-  const next =
-    quote.state === "Koncept"
-      ? { label: "Dokončit kalkulaci", section: "calculation" }
-      : quote.state === "Nabídka odeslána"
-        ? { label: "Zkontrolovat potvrzení nabídky", section: "calculation" }
-        : !ready
-          ? { label: "Zkontrolovat materiál", section: "purchasing" }
-          : order?.status === "Dokončeno"
-            ? { label: "Zobrazit dokumenty", section: "documents" }
-            : { label: "Naplánovat rozvoz", section: "delivery" };
+  const next = nextStep(normalizeRuns(state), { quote, order }, pragueDate());
   const viewProps: CaseViewProps = {
     state,
     quoteId,
@@ -438,6 +432,9 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
             </p>
             <Button onClick={() => go(next.section)}>Zobrazit detail ↗</Button>
           </Card>
+          {order && (
+            <DueDateCard order={order} state={state} disabled={dirty} />
+          )}
           <Card>
             <h3>Propojené záznamy</h3>
             <dl>

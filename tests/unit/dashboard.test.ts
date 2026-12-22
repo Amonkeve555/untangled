@@ -209,7 +209,7 @@ test("case steps put actions before waiting and follow the delivery plan", async
       ["OSB desky", true],
     ],
   );
-  assert.equal(planned[0].step, "Rozvoz po termínu");
+  assert.equal(planned[0].step, "Přeplánovat rozvoz");
   assert.match(planned[2].step, /^Rozvoz 24\.\s12\.$/);
   assert.equal(
     caseSteps(
@@ -279,6 +279,7 @@ test("operations summary names shortages and counts today's route and open purch
       next: null,
     },
     purchases: { proposed: 0, awaitingReceipt: 0 },
+    warnings: [],
   });
   const [first, second] = demo.routeOrderIds!;
   const purchase = (id: string, extra: Record<string, boolean>) => ({

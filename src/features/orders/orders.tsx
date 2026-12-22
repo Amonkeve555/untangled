@@ -12,6 +12,9 @@ import {
   orderIsPlanned,
 } from "@/demo/case-adapter";
 import type { DemoState } from "@/demo/schema";
+import { normalizeRuns, pragueDate } from "@/domain/delivery-runs";
+import { dueInfo, nextStep } from "@/domain/next-step";
+import { DueDateCard } from "./due-date";
 import {
   orderSignature,
   ordersHref,
@@ -264,6 +267,7 @@ function OrderList({ state }: { state: DemoState }) {
                 <th>Zakázka</th>
                 <th>Zákazník a místo</th>
                 <th>Stav</th>
+                <th>Termín</th>
                 <th>Rozvoz</th>
               </tr>
             </thead>
@@ -289,6 +293,9 @@ function OrderList({ state }: { state: DemoState }) {
                     >
                       {order.status}
                     </span>
+                  </td>
+                  <td>
+                    <DueCell order={order} />
                   </td>
                   <td>
                     {orderIsPlanned(state, order.id!) ? (
@@ -320,6 +327,14 @@ function OrderList({ state }: { state: DemoState }) {
         )}
       </Card>
     </section>
+  );
+}
+function DueCell({ order }: { order: DemoState["orders"][number] }) {
+  const due = dueInfo(order, pragueDate());
+  return due ? (
+    <span className={`due-tag ${due.tone}`}>{due.label}</span>
+  ) : (
+    <>–</>
   );
 }
 function OrderDetail({ id, state }: { id: string; state: DemoState }) {
@@ -560,7 +575,11 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
         <div className="order-detail-side">
           <Card>
             <div className="eyebrow">DALŠÍ KROK</div>
-            <h3>Rozvoz a doručení</h3>
+            <h3>
+              {order.status === "Dokončeno"
+                ? "Zakázka je dokončená"
+                : nextStep(normalizeRuns(state), { order }, pragueDate()).label}
+            </h3>
             <p>
               {planned
                 ? `V plánu · zastávka ${state.routeOrderIds!.indexOf(id) + 1}`
@@ -611,6 +630,7 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
               <Link href="/?view=pipeline">Zobrazit pipeline ↗</Link>
             </div>
           </Card>
+          <DueDateCard order={order} state={state} disabled={!!draft} />
           <CompanyDocuments orderId={id} />
           <Card>
             <h3>Historie zakázky</h3>

@@ -56,6 +56,11 @@ const order = z
       .regex(/^Z-[0-9]+$/)
       .optional(),
     creationPayload: z.string().max(8000).optional(),
+    /** Agreed delivery deadline (calendar date); stored with the order's extra fields. */
+    dueDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     deliveryEvents: z
       .array(z.object({ text: z.string(), date: z.string() }))
       .optional(),

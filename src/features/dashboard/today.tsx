@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { inboxHref } from "@/domain/inbox";
 import { priorityLabels } from "@/domain/mail-flags";
+import { dayCount } from "@/domain/next-step";
 import type { DemoState } from "@/demo/schema";
 import {
   DASHBOARD_LIST_LIMIT,
+  INQUIRY_WAITING_DAYS,
   attentionMails,
   caseSteps,
   dashboardSummary,
@@ -60,7 +62,7 @@ export function Today({
   const stepsToTake = steps.filter((step) => !step.waiting).length;
   const openValue = openCaseValue(steps);
   const operations = operationsSummary(state);
-  const { lowStock, delivery, purchases } = operations;
+  const { lowStock, delivery, purchases, warnings } = operations;
   const moreMails = mails.length - DASHBOARD_LIST_LIMIT;
   const moreSteps = steps.length - DASHBOARD_LIST_LIMIT;
   return (
@@ -125,7 +127,7 @@ export function Today({
                     {mail.sender} <span aria-hidden="true">·</span>{" "}
                     {mail.provider}
                   </small>
-                  {(mail.priority || mail.inquiry) && (
+                  {(mail.priority || mail.inquiry || !!mail.days) && (
                     <span className="attention-tags">
                       {mail.priority && (
                         <span className={`dash-tag ${mail.priority}`}>
@@ -134,6 +136,13 @@ export function Today({
                       )}
                       {mail.inquiry && (
                         <span className="dash-tag">Poptávka</span>
+                      )}
+                      {!!mail.days && (
+                        <span
+                          className={`dash-tag ${mail.inquiry && mail.days >= INQUIRY_WAITING_DAYS ? "todo" : ""}`}
+                        >
+                          Čeká {dayCount(mail.days)}
+                        </span>
                       )}
                     </span>
                   )}
@@ -217,6 +226,16 @@ export function Today({
                     >
                       {step.step}
                     </span>
+                    {step.due && (
+                      <span className={`dash-tag due-${step.due.tone}`}>
+                        {step.due.label}
+                      </span>
+                    )}
+                    {!!step.quoteDays && (
+                      <span className="dash-tag">
+                        Bez odpovědi {dayCount(step.quoteDays)}
+                      </span>
+                    )}
                   </span>
                 </span>
                 <span className="attention-arrow" aria-hidden="true">
@@ -314,6 +333,19 @@ export function Today({
             <span aria-hidden="true">↗</span>
           </Link>
         </div>
+        {warnings.length > 0 && (
+          <div className="route-warnings">
+            <strong id="route-warnings">Dnešní trasa potřebuje opravit</strong>
+            <ul aria-labelledby="route-warnings">
+              {warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+            <Link href="/deliveries">
+              Otevřít rozvozy <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
+        )}
         <div className="operations-note">
           <span aria-hidden="true">✦</span>
           <p>
