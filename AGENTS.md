@@ -48,6 +48,8 @@ Normal tests must not overwrite screenshot references. Original screenshot/fixtu
 
 The user authorized applying the design review to the React workspace. Preserve the resulting indigo/graphite direction, amber attention hierarchy, linked KPI cards, mobile “Další” navigation, operable pipeline overflow, and assistant dock/modal behavior. Styles live in `src/app/dashboard.css`. Below 1200px the assistant must block background interaction and contain keyboard focus; at 1200px and above it must not overlap main content.
 
+The today view's lists and ordering follow docs/DASHBOARD_TODAY.md: keep them derived from the snapshot through `src/domain/dashboard.ts`, capped at `DASHBOARD_LIST_LIMIT`, and linked only through explicit record relations.
+
 Original screenshots remain in `tests/baseline/reference/`; polished references are separate in `tests/baseline/polished/`. `npm run test:visual:update` intentionally updates only polished dashboard references. Always inspect changed snapshots. Automated accessibility checks on migrated states now include contrast; do not silently restore the earlier contrast exclusion.
 
 ## Verification and completion
