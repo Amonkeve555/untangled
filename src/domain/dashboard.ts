@@ -103,7 +103,7 @@ function normalizedRows(state: DemoState): PipelineRow[] {
     )
       rows.push({
         id: `E-${i + 1}`,
-        customer: mail.from,
+        customer: senderParts(mail.from).name,
         subject: mail.subject,
         stage: 0,
         net: null,
