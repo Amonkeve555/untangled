@@ -107,6 +107,87 @@ test("dashboard links preserve the migrated case workflow and return current cou
   ).toBeNull();
   expect(errors).toEqual([]);
 });
+test("today view ranks urgent mail and shows next steps of cases, purchases and stock", async ({
+  page,
+}) => {
+  const real = (
+    n: number,
+    subject: string,
+    extra: Record<string, unknown>,
+  ) => ({
+    id: `imap-test-${n}`,
+    from: `Karel Veselý <karel${n}@example.invalid>`,
+    provider: "Gmail",
+    subject,
+    body: "",
+    draft: "",
+    ...extra,
+  });
+  const state = {
+    ...completed,
+    mails: [
+      ...completed.mails,
+      real(1, "Běžná zpráva", { read: false }),
+      real(2, "Reklamace dodávky", { read: true, priority: "high" }),
+      real(3, "Může počkat", { read: true, priority: "low" }),
+      real(4, "Dotaz na cenu", { read: true, inquiry: true }),
+      real(5, "Termín dodání", { read: true, priority: "normal" }),
+    ],
+    purchases: [
+      ...completed.purchases,
+      {
+        name: "KVH 120 × 160",
+        qty: "30 ks",
+        supplier: "Dodavatel A – dřevo",
+        approved: false,
+      },
+    ],
+  };
+  await page.goto("/");
+  await page.evaluate(
+    ({ key, state }) => localStorage.setItem(key, JSON.stringify(state)),
+    { key, state },
+  );
+  await page.reload();
+  const mails = page.locator(".attention-card .attention-row");
+  await expect(mails).toHaveText([
+    /Reklamace dodávky.*Vysoká priorita/,
+    /Nepřečteno: Běžná zpráva/,
+    /Termín dodání.*Střední priorita/,
+    /Atypické KVH hranoly/,
+    /Termín rozvozu/,
+  ]);
+  await expect(
+    page.getByRole("link", { name: /Otevřít první zprávu/ }),
+  ).toHaveAttribute("href", "/inbox?mail=imap-test-2");
+  await expect(
+    page.getByRole("link", { name: /2 další zprávy v e-mailech/ }),
+  ).toHaveAttribute("href", "/inbox");
+  const steps = page.locator(".steps-card .attention-row");
+  await expect(steps).toHaveText([
+    /Terasová prkna.*Zařadit do trasy/,
+    /OSB desky.*Zařadit do trasy/,
+    /KVH hranoly.*Zajistit materiál/,
+  ]);
+  await expect(page.locator(".steps-count")).toHaveText("3");
+  await expect(
+    page.getByRole("link", { name: /Schválit nákupy/ }),
+  ).toContainText("Návrhy ke schválení: 1");
+  await expect(
+    page.getByRole("link", { name: /Zkontrolovat zásoby/ }),
+  ).toContainText("Pod minimem: 2 · Terasové prkno modřín, KVH 120 × 160");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+  await steps.first().click();
+  await expect(page).toHaveURL(/\/orders\/demo-order-1$/);
+});
 test("pipeline search, stage links, list and case deep links use the same snapshot", async ({
   page,
 }) => {

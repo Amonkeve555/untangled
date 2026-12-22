@@ -1,10 +1,22 @@
 import Link from "next/link";
 import { inboxHref } from "@/domain/inbox";
-import { needsAttention } from "@/domain/mail-flags";
+import { priorityLabels } from "@/domain/mail-flags";
 import type { DemoState } from "@/demo/schema";
-import { dashboardSummary, stages } from "@/domain/dashboard";
+import {
+  DASHBOARD_LIST_LIMIT,
+  attentionMails,
+  caseSteps,
+  dashboardSummary,
+  formatMoney,
+  openCaseValue,
+  operationsSummary,
+  stages,
+} from "@/domain/dashboard";
 import { Card, Button } from "@/components/ui";
 import { Icon } from "@/components/icon";
+/** Czech plural: 1 zpráva, 2–4 zprávy, 5+ zpráv. */
+const plural = (count: number, one: string, few: string, many: string) =>
+  count === 1 ? one : count >= 2 && count <= 4 ? few : many;
 export function Today({
   state,
   onPipeline,
@@ -43,7 +55,14 @@ export function Today({
       caption: "Ve vašem rozvozovém plánu",
     },
   ];
-  const firstPending = state.mails.findIndex(needsAttention);
+  const mails = attentionMails(state);
+  const steps = caseSteps(state);
+  const stepsToTake = steps.filter((step) => !step.waiting).length;
+  const openValue = openCaseValue(steps);
+  const operations = operationsSummary(state);
+  const { lowStock, delivery, purchases } = operations;
+  const moreMails = mails.length - DASHBOARD_LIST_LIMIT;
+  const moreSteps = steps.length - DASHBOARD_LIST_LIMIT;
   return (
     <>
       <div className="grid compact-kpis">
@@ -74,55 +93,81 @@ export function Today({
           <div className="section-heading">
             <div>
               <div className="eyebrow attention-eyebrow">
-                <span />K VYŘÍZENÍ
+                <span />
+                E-MAILY K VYŘÍZENÍ
               </div>
               <h2 className="card-heading">Vyžaduje pozornost</h2>
-              <p>Začněte tím, co čeká na vaši odpověď.</p>
+              <p>Nejnaléhavější zprávy jsou nahoře.</p>
             </div>
             <span
               className="attention-count"
-              aria-label={`${summary.pending} nevyřízené e-maily`}
+              aria-label={`${summary.pending} ${plural(summary.pending, "nevyřízený e-mail", "nevyřízené e-maily", "nevyřízených e-mailů")}`}
             >
               {summary.pending}
             </span>
           </div>
           <div className="attention-list">
-            {state.mails.map(
-              (mail) =>
-                needsAttention(mail) && (
-                  <Link
-                    className="attention-row"
-                    key={mail.id}
-                    href={inboxHref(mail.id)}
-                  >
-                    <span className="sender-avatar" aria-hidden="true">
-                      {mail.from
-                        .split(" ")
-                        .slice(0, 2)
-                        .map((word) => word[0])
-                        .join("")}
+            {mails.slice(0, DASHBOARD_LIST_LIMIT).map((mail) => (
+              <Link className="attention-row" key={mail.id} href={mail.href}>
+                <span className="sender-avatar" aria-hidden="true">
+                  {mail.initials}
+                </span>
+                <span className="attention-content">
+                  <strong>
+                    {mail.unread && (
+                      <span className="attention-unread">
+                        <span className="sr-only">Nepřečteno: </span>
+                      </span>
+                    )}
+                    {mail.subject}
+                  </strong>
+                  <small>
+                    {mail.sender} <span aria-hidden="true">·</span>{" "}
+                    {mail.provider}
+                  </small>
+                  {(mail.priority || mail.inquiry) && (
+                    <span className="attention-tags">
+                      {mail.priority && (
+                        <span className={`dash-tag ${mail.priority}`}>
+                          {priorityLabels[mail.priority]} priorita
+                        </span>
+                      )}
+                      {mail.inquiry && (
+                        <span className="dash-tag">Poptávka</span>
+                      )}
                     </span>
-                    <span className="attention-content">
-                      <strong>{mail.subject}</strong>
-                      <small>
-                        {mail.from} <span aria-hidden="true">·</span>{" "}
-                        {mail.provider}
-                      </small>
-                    </span>
-                    <span className="attention-arrow" aria-hidden="true">
-                      ↗
-                    </span>
-                  </Link>
-                ),
-            )}
+                  )}
+                </span>
+                <span className="attention-arrow" aria-hidden="true">
+                  ↗
+                </span>
+              </Link>
+            ))}
           </div>
-          {firstPending >= 0 ? (
-            <Link
-              className="button primary attention-primary"
-              href={inboxHref(state.mails[firstPending].id)}
-            >
-              Vyřídit první poptávku <span aria-hidden="true">→</span>
-            </Link>
+          {mails.length ? (
+            <div className="attention-footer">
+              <Link
+                className="button primary attention-primary"
+                href={mails[0].href}
+              >
+                {mails[0].inquiry || mails[0].sample
+                  ? "Vyřídit první poptávku"
+                  : "Otevřít první zprávu"}{" "}
+                <span aria-hidden="true">→</span>
+              </Link>
+              {moreMails > 0 && (
+                <Link className="attention-more" href={inboxHref()}>
+                  {moreMails}{" "}
+                  {plural(
+                    moreMails,
+                    "další zpráva",
+                    "další zprávy",
+                    "dalších zpráv",
+                  )}{" "}
+                  v e-mailech <span aria-hidden="true">↗</span>
+                </Link>
+              )}
+            </div>
           ) : (
             <div className="attention-empty">
               <span aria-hidden="true">✓</span>
@@ -130,39 +175,153 @@ export function Today({
             </div>
           )}
         </Card>
-        <Card className="operations-card">
-          <div className="eyebrow">PROVOZNÍ PŘEHLED</div>
-          <h2 className="card-heading">Další na řadě</h2>
-          <p>Materiál a doprava pod kontrolou.</p>
-          <Link className="operation-link" href={"/inventory"}>
+        <Card className="steps-card">
+          <div className="section-heading">
+            <div>
+              <div className="eyebrow">ZAKÁZKY</div>
+              <h2 className="card-heading">Další krok</h2>
+              <p>
+                {openValue
+                  ? `Rozpracováno za ${formatMoney(openValue)} bez DPH.`
+                  : "Co je potřeba udělat u rozpracovaných zakázek."}
+              </p>
+            </div>
+            <span
+              className="steps-count"
+              aria-label={`${stepsToTake} ${plural(stepsToTake, "zakázka čeká", "zakázky čekají", "zakázek čeká")} na váš krok`}
+            >
+              {stepsToTake}
+            </span>
+          </div>
+          <div className="attention-list">
+            {steps.slice(0, DASHBOARD_LIST_LIMIT).map((step) => (
+              <Link className="attention-row" key={step.id} href={step.href}>
+                <span className="sender-avatar stage-avatar" aria-hidden="true">
+                  <span style={{ background: stages[step.stage][1] }} />
+                </span>
+                <span className="attention-content">
+                  <strong>{step.subject}</strong>
+                  <small>
+                    {step.customer} <span aria-hidden="true">·</span> {step.id}
+                    {step.net !== null && (
+                      <>
+                        {" "}
+                        <span aria-hidden="true">·</span>{" "}
+                        {formatMoney(step.net)}
+                      </>
+                    )}
+                  </small>
+                  <span className="attention-tags">
+                    <span
+                      className={`dash-tag ${step.waiting ? "calm" : "todo"}`}
+                    >
+                      {step.step}
+                    </span>
+                  </span>
+                </span>
+                <span className="attention-arrow" aria-hidden="true">
+                  ↗
+                </span>
+              </Link>
+            ))}
+          </div>
+          {!steps.length && (
+            <div className="attention-empty">
+              <span aria-hidden="true">✓</span>
+              <p>Žádná zakázka teď nečeká na další krok.</p>
+            </div>
+          )}
+          {moreSteps > 0 && (
+            <div className="attention-footer">
+              <Link className="attention-more" href="/?view=pipeline">
+                {moreSteps}{" "}
+                {plural(
+                  moreSteps,
+                  "další zakázka",
+                  "další zakázky",
+                  "dalších zakázek",
+                )}{" "}
+                v průběhu zakázek <span aria-hidden="true">↗</span>
+              </Link>
+            </div>
+          )}
+        </Card>
+      </div>
+      <Card className="operations-card">
+        <div className="eyebrow">PROVOZNÍ PŘEHLED</div>
+        <h2 className="card-heading">Další na řadě</h2>
+        <p>Materiál, nákup a doprava pod kontrolou.</p>
+        <div className="operations-strip">
+          <Link className="operation-link" href="/inventory">
             <span className="operation-icon amber">
               <Icon index={3} />
             </span>
             <span>
               <strong>Zkontrolovat zásoby</strong>
-              <small>Pod minimem: {summary.lowStock}</small>
+              <small>
+                {lowStock.length
+                  ? `Pod minimem: ${lowStock.length} · ${lowStock.slice(0, 2).join(", ")}${lowStock.length > 2 ? ` a další ${lowStock.length - 2}` : ""}`
+                  : "Všechny položky jsou nad minimem"}
+              </small>
             </span>
             <span aria-hidden="true">↗</span>
           </Link>
-          <Link className="operation-link" href={"/deliveries"}>
+          <Link className="operation-link" href="/purchases">
+            <span className="operation-icon">
+              <Icon index={4} />
+            </span>
+            <span>
+              <strong>
+                {purchases.proposed
+                  ? "Schválit nákupy"
+                  : purchases.awaitingReceipt
+                    ? "Přijmout objednané zboží"
+                    : "Nákupy"}
+              </strong>
+              <small>
+                {purchases.proposed
+                  ? `Návrhy ke schválení: ${purchases.proposed}${purchases.awaitingReceipt ? ` · čeká na příjem: ${purchases.awaitingReceipt}` : ""}`
+                  : purchases.awaitingReceipt
+                    ? `Čeká na příjem: ${purchases.awaitingReceipt}`
+                    : "Žádný návrh nečeká na schválení"}
+              </small>
+            </span>
+            <span aria-hidden="true">↗</span>
+          </Link>
+          <Link className="operation-link" href="/deliveries">
             <span className="operation-icon">
               <Icon index={5} />
             </span>
             <span>
-              <strong>Naplánovat rozvozy</strong>
-              <small>Vybrané zastávky: {summary.stops}</small>
+              <strong>
+                {delivery.today.stops
+                  ? "Dnešní rozvoz"
+                  : delivery.next
+                    ? "Nejbližší rozvoz"
+                    : "Naplánovat rozvozy"}
+              </strong>
+              <small>
+                {delivery.today.stops
+                  ? `${delivery.today.runs} ${plural(delivery.today.runs, "trasa", "trasy", "tras")} · hotovo ${delivery.today.done} z ${delivery.today.stops} ${delivery.today.stops === 1 ? "zastávky" : "zastávek"}`
+                  : delivery.next
+                    ? `${delivery.next.label} · ${delivery.next.stops} ${plural(delivery.next.stops, "zastávka", "zastávky", "zastávek")}`
+                    : `Vybrané zastávky: ${delivery.planned}`}
+                {(delivery.today.stops || delivery.next) && delivery.unscheduled
+                  ? ` · bez termínu: ${delivery.unscheduled}`
+                  : ""}
+              </small>
             </span>
             <span aria-hidden="true">↗</span>
           </Link>
-          <div className="operations-note">
-            <span aria-hidden="true">✦</span>
-            <p>
-              Potřebujete rychlý přehled? Zeptejte se asistenta v pravém horním
-              rohu.
-            </p>
-          </div>
-        </Card>
-      </div>
+        </div>
+        <div className="operations-note">
+          <span aria-hidden="true">✦</span>
+          <p>
+            Potřebujete rychlý přehled? Zeptejte se asistenta v pravém horním
+            rohu.
+          </p>
+        </div>
+      </Card>
       <Card className="journey-card">
         <div className="section-heading">
           <div>
