@@ -1,0 +1,43 @@
+name: Kontrola
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    name: Typy, lint, testy a build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+  browser:
+    name: Prohlížečové testy
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # The screenshot references are made on macOS, so pixels are not compared here.
+      # A few animation tests depend on timing; a retried pass is reported as flaky.
+      - run: npx playwright test --ignore-snapshots --retries=2
+      # Signed-in mode against the project's local fake provider.
+      - run: npx playwright test --config playwright.cloud.config.ts --ignore-snapshots --retries=2
