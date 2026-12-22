@@ -42,6 +42,17 @@ function getSnapshot() {
     return UNAVAILABLE;
   }
 }
+/**
+ * False while the server's HTML is being hydrated. The cloud store may finish
+ * loading before a suspended part of the page hydrates, so anything rendered
+ * from it has to wait, or React finds text that differs from the server's.
+ */
+export const useHydrated = () =>
+  useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false,
+  );
 export function useDemoRepository() {
   const cloud = useCloudStore();
   const raw = useSyncExternalStore(
@@ -60,24 +71,21 @@ export function useDemoRepository() {
         : readDemoSnapshot(raw),
     [raw],
   );
-  const ready = useSyncExternalStore(
-    subscribe,
-    () => true,
-    () => false,
-  );
+  const ready = useHydrated();
+  const loaded = ready ? cloud?.snapshot : null;
   return {
     ...snapshot,
     ...(cloud && ready
       ? { state: cloud.snapshot?.state ?? snapshot.state, error: cloud.error }
       : {}),
     cloud: !!cloud,
-    readOnly: cloud?.snapshot?.role === "viewer",
-    canReset: !cloud || cloud.snapshot?.role === "owner",
-    workspaceName: cloud?.snapshot?.workspaceName,
-    workspaceKind: cloud?.snapshot?.workspaceKind,
-    role: cloud?.snapshot?.role,
-    tenantId: cloud?.snapshot?.tenantId,
-    selectionVersion: cloud?.snapshot?.selectionVersion,
+    readOnly: loaded?.role === "viewer",
+    canReset: !cloud || loaded?.role === "owner",
+    workspaceName: loaded?.workspaceName,
+    workspaceKind: loaded?.workspaceKind,
+    role: loaded?.role,
+    tenantId: loaded?.tenantId,
+    selectionVersion: loaded?.selectionVersion,
     ready: cloud ? ready && !!cloud.snapshot : ready,
     save: async (state: DemoState) =>
       cloud ? (await cloud.update(() => state)).error : saveDemoSnapshot(state),

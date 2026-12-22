@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { inboxHref } from "@/domain/inbox";
+import { useHydrated } from "@/demo/repository";
 import { useCloudStore } from "@/demo/cloud-provider";
 import { Wordmark } from "./wordmark";
 import { Icon } from "./icon";
@@ -110,8 +111,10 @@ export function AppShell({
   onChatToggle: () => void;
 }) {
   const cloud = useCloudStore();
+  // Everything rendered from the loaded company waits for hydration, see useHydrated.
+  const loaded = useHydrated() ? cloud?.snapshot : null;
   const companyName = cloud
-    ? (cloud.snapshot?.workspaceName ?? "Pracovní prostor")
+    ? loaded?.workspaceName || "Pracovní prostor"
     : "Dřevo Smutný";
   const companyInitials = companyName
     .trim()
@@ -264,7 +267,7 @@ export function AppShell({
             )}
             <small>
               {cloud
-                ? cloud.snapshot?.workspaceKind === "empty"
+                ? loaded?.workspaceKind === "empty"
                   ? "Vlastní firma"
                   : "Demo firma"
                 : "Ukázková firma"}
@@ -323,7 +326,7 @@ export function AppShell({
         <footer>
           <span className="footer-dot" aria-hidden="true" />
           {cloud
-            ? cloud.snapshot?.workspaceKind === "empty"
+            ? loaded?.workspaceKind === "empty"
               ? "Zatím jen fiktivní obchodní data · Vlastní firma · E-maily a nákup jsou simulované."
               : "Pouze fiktivní obchodní data · Ukládání v soukromé ukázkové firmě · E-maily a nákup jsou simulované."
             : "Pouze ukázková data · Žádné skutečné e-maily, objednávky ani API požadavky nejsou odesílány."}
