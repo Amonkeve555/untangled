@@ -4,6 +4,11 @@ import AxeBuilder from "@axe-core/playwright";
 test("demo and empty companies are visible from the active name; creating/switching/reloading keeps all data isolated", async ({
   page,
 }) => {
+  // The company name and kind load separately from the page: the server's HTML has to match.
+  const hydrationErrors: string[] = [];
+  page.on("pageerror", (error) => {
+    if (/hydrat/i.test(error.message)) hydrationErrors.push(error.message);
+  });
   await page.goto("/login");
   await page
     .getByLabel("E-mail", { exact: true })
@@ -93,4 +98,5 @@ test("demo and empty companies are visible from the active name; creating/switch
   const retained = await (await page.request.get("/api/workspace")).json();
   expect(retained.state).toEqual(demo.state);
   expect(await page.evaluate(() => localStorage.length)).toBe(0);
+  expect(hydrationErrors).toEqual([]);
 });
