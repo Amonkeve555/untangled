@@ -9,20 +9,27 @@ import {
 } from "./mail-flags";
 import Decimal from "decimal.js";
 import { caseTotals } from "./cases";
-import {
-  caseHref,
-  normalizeCaseState,
-  orderHref,
-  orderIsPlanned,
-} from "@/demo/case-adapter";
+import { caseHref, normalizeCaseState, orderHref } from "@/demo/case-adapter";
 import { inboxHref } from "./inbox";
 import {
   normalizeRuns,
   pragueDate,
-  runOfStop,
+  runLabel,
+  runLoad,
   runStopDone,
   runStops,
+  vehicleClash,
+  windowConflicts,
 } from "./delivery-runs";
+import {
+  DUE_SOON_DAYS,
+  daysSince,
+  dueInfo,
+  nextStep,
+  quoteAge,
+  shortDate,
+  type DueInfo,
+} from "./next-step";
 import type { DemoQuote, DemoState } from "@/demo/schema";
 export const stages = [
   ["Poptávky", "#ff692e"],
@@ -185,15 +192,31 @@ export interface AttentionMail {
   inquiry: boolean;
   /** A fictional sample, which the demo treats as an inquiry. */
   sample: boolean;
+  /** Calendar days since the message arrived; null for samples without a date. */
+  days: number | null;
   href: string;
 }
-/** Lower is more urgent: high priority, unread, normal priority, the rest, low priority. */
-function mailUrgency(mail: Mail) {
+/** An inquiry waiting this many days moves ahead of newer unread mail. */
+export const INQUIRY_WAITING_DAYS = 2;
+const markedInquiry = (mail: Mail) =>
+  (mail as { inquiry?: unknown }).inquiry === true;
+const mailAge = (mail: Mail, today: string) =>
+  daysSince((mail as { receivedAt?: unknown }).receivedAt, today);
+/**
+ * Lower is more urgent: high priority, an inquiry waiting for days, unread,
+ * normal priority, the rest, low priority.
+ */
+function mailUrgency(mail: Mail, today: string) {
   const priority = mailPriority(mail);
   if (priority === "high") return 0;
-  if (isUnread(mail)) return 1;
-  if (priority === "normal") return 2;
-  return priority === "low" ? 4 : 3;
+  if (priority === "low") return isUnread(mail) ? 2 : 5;
+  if (
+    markedInquiry(mail) &&
+    (mailAge(mail, today) ?? 0) >= INQUIRY_WAITING_DAYS
+  )
+    return 1;
+  if (isUnread(mail)) return 2;
+  return priority === "normal" ? 3 : 4;
 }
 const receivedTime = (mail: Mail) => {
   const value = (mail as { receivedAt?: unknown }).receivedAt;
@@ -208,17 +231,22 @@ const initials = (name: string) =>
     .join("")
     .toLocaleUpperCase("cs");
 /**
- * Messages waiting for someone, most urgent first. Newer mail wins a tie and
- * the stored order breaks the rest, so fictional samples keep their order.
+ * Messages waiting for someone, most urgent first. Newer mail wins a tie
+ * (among waiting inquiries the oldest does) and the stored order breaks the
+ * rest, so fictional samples keep their order.
  */
-export function attentionMails(state: DemoState): AttentionMail[] {
+export function attentionMails(
+  state: DemoState,
+  today = pragueDate(),
+): AttentionMail[] {
   return state.mails
-    .map((mail, index) => ({ mail, index }))
-    .filter(({ mail }) => needsAttention(mail))
+    .filter(needsAttention)
+    .map((mail, index) => ({ mail, index, rank: mailUrgency(mail, today) }))
     .sort(
       (a, b) =>
-        mailUrgency(a.mail) - mailUrgency(b.mail) ||
-        receivedTime(b.mail) - receivedTime(a.mail) ||
+        a.rank - b.rank ||
+        (receivedTime(b.mail) - receivedTime(a.mail)) *
+          (a.rank === 1 ? -1 : 1) ||
         a.index - b.index,
     )
     .map(({ mail }) => {
@@ -231,8 +259,9 @@ export function attentionMails(state: DemoState): AttentionMail[] {
         provider: mail.provider,
         priority: mailPriority(mail),
         unread: isUnread(mail),
-        inquiry: (mail as { inquiry?: unknown }).inquiry === true,
+        inquiry: markedInquiry(mail),
         sample: !isRealMail(mail),
+        days: mailAge(mail, today),
         href: inboxHref(mail.id),
       };
     });
@@ -249,52 +278,53 @@ export interface CaseStep {
   step: string;
   /** Nothing to do right now: the customer, the stock or the road decides. */
   waiting: boolean;
+  /** Delivery deadline of the order, when one is set. */
+  due: DueInfo | null;
+  /** Days a sent quotation has been without an answer. */
+  quoteDays: number | null;
 }
-const shortDate = (date: string) =>
-  new Date(`${date}T12:00:00Z`).toLocaleDateString("cs-CZ", {
-    day: "numeric",
-    month: "numeric",
-    timeZone: "UTC",
-  });
 /**
  * The next step of every open case past the inquiry (inquiries are handled
- * from the inbox). Steps a person can take come first, waiting ones follow.
+ * from the inbox). Cases with a passed or close deadline come first, then
+ * steps a person can take, then waiting ones.
  */
 export function caseSteps(source: DemoState, today = pragueDate()): CaseStep[] {
   const state = normalizeRuns(normalizeCaseState(source));
-  const next = (row: PipelineRow): [number, string, boolean] | null => {
-    if (row.stage === 1)
-      return row.orderId
-        ? [5, "Připravit zakázku", false]
-        : [4, "Dokončit kalkulaci", false];
-    if (row.stage === 2) return [9, "Čeká na potvrzení zákazníka", true];
-    if (row.stage === 3) return [3, "Zajistit materiál", false];
-    if (row.stage === 5) return [6, "Na cestě k zákazníkovi", true];
-    if (row.stage !== 4) return null;
-    if (!row.orderId || !orderIsPlanned(state, row.orderId))
-      return [0, "Naplánovat rozvoz", false];
-    const run = runOfStop(state, row.orderId);
-    if (!run) return [2, "Zařadit do trasy", false];
-    if (run.date < today) return [1, "Rozvoz po termínu", false];
-    return run.date === today
-      ? [7, "Rozvoz dnes", true]
-      : [8, `Rozvoz ${shortDate(run.date)}`, true];
-  };
+  const quotes = new Map(state.quotes.map((quote) => [quote.id, quote]));
+  const orders = new Map(state.orders.map((order) => [order.id!, order]));
   return normalizedRows(state)
-    .flatMap((row, index) => {
-      const step = next(row);
-      return step ? [{ row, index, step }] : [];
+    .filter((row) => row.stage > 0 && row.stage < 6)
+    .map((row, index) => {
+      const quote = quotes.get(row.id);
+      const order = row.orderId ? orders.get(row.orderId) : undefined;
+      const due = dueInfo(order, today);
+      return {
+        row,
+        index,
+        due,
+        step: nextStep(state, { quote, order }, today),
+        quoteDays: quote && !order ? quoteAge(quote, today) : null,
+        urgent: due && due.days <= DUE_SOON_DAYS ? due.days : Infinity,
+      };
     })
-    .sort((a, b) => a.step[0] - b.step[0] || a.index - b.index)
-    .map(({ row, step }) => ({
+    .sort(
+      (a, b) =>
+        (a.urgent === b.urgent ? 0 : a.urgent - b.urgent) ||
+        a.step.rank - b.step.rank ||
+        (a.due?.days ?? Infinity) - (b.due?.days ?? Infinity) ||
+        a.index - b.index,
+    )
+    .map(({ row, step, due, quoteDays }) => ({
       id: row.id,
       customer: row.customer,
       subject: row.subject,
       stage: row.stage,
       net: row.net,
       href: row.href,
-      step: step[1],
-      waiting: step[2],
+      step: step.label,
+      waiting: step.waiting,
+      due,
+      quoteDays,
     }));
 }
 /** Net value of open priced cases; unpriced records stay out, as in the pipeline. */
@@ -305,6 +335,48 @@ export function openCaseValue(steps: CaseStep[]) {
         .reduce((net, step) => net.plus(step.net!), new Decimal(0))
         .toString()
     : null;
+}
+
+const kilograms = (value: number) => `${value.toLocaleString("cs-CZ")} kg`;
+/**
+ * Problems on today's unfinished routes, computed by the delivery planner's own
+ * rules. Expects a state normalized by `normalizeRuns(normalizeCaseState(state))`.
+ */
+export function routeWarnings(state: DemoState, today = pragueDate()) {
+  const all = state.deliveryRuns ?? [];
+  const clashes = new Set<string>();
+  return all
+    .filter(
+      (run) =>
+        run.date === today &&
+        run.stops.length > 0 &&
+        !runStops(state, run).every(runStopDone),
+    )
+    .flatMap((run) => {
+      const label = run.name || runLabel(run, all);
+      const load = runLoad(state, run);
+      const messages: string[] = [];
+      if (load.over)
+        messages.push(
+          `${label}: ${load.vehicle!.name} veze ${kilograms(load.kg)}, unese ${kilograms(load.capacity)}`,
+        );
+      if (load.capacity > 0 && load.missing)
+        messages.push(
+          `${label}: hmotnost chybí u ${load.missing} z ${run.stops.length} zastávek`,
+        );
+      if (vehicleClash(state, run).length && !clashes.has(run.vehicleId!)) {
+        clashes.add(run.vehicleId!);
+        messages.push(
+          `${load.vehicle?.name ?? "Stejné auto"} je dnes na více trasách`,
+        );
+      }
+      const conflicts = windowConflicts(run).length;
+      if (conflicts)
+        messages.push(
+          `${label}: časy zastávek na sebe nevycházejí (${conflicts}×)`,
+        );
+      return messages;
+    });
 }
 
 /** Stock, delivery and purchasing figures behind the dashboard's operations strip. */
@@ -342,6 +414,7 @@ export function operationsSummary(source: DemoState, today = pragueDate()) {
           }
         : null,
     },
+    warnings: routeWarnings(state, today),
     purchases: {
       proposed: open.filter((purchase) => !purchase.approved).length,
       awaitingReceipt: open.filter((purchase) => purchase.approved).length,

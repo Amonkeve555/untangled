@@ -461,6 +461,74 @@
   border-color: #ebd7b6;
   background: #fcf7ed;
 }
+.workspace-root .dash-tag.due-late,
+.workspace-root .due-tag.late {
+  color: #a32b1c;
+  border-color: #efc4bb;
+  background: #fdf1ee;
+}
+.workspace-root .dash-tag.due-soon,
+.workspace-root .due-tag.soon {
+  color: #86551b;
+  border-color: #ebd7b6;
+  background: #fcf7ed;
+}
+.workspace-root .due-tag {
+  display: inline-block;
+  font-size: 11px;
+  line-height: 1.5;
+  font-weight: 600;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 3px 8px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.workspace-root .due-card form {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.workspace-root .due-card label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.workspace-root .due-card input {
+  width: 100%;
+  min-height: 44px;
+}
+.workspace-root .due-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.workspace-root .due-notice {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+.workspace-root .due-notice:empty {
+  display: none;
+}
+.workspace-root .route-warnings {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 1px solid #efc4bb;
+  border-radius: 12px;
+  background: #fdf1ee;
+  color: #7c2114;
+  font-size: 13px;
+}
+.workspace-root .route-warnings ul {
+  margin: 6px 0 10px;
+  padding-left: 18px;
+  line-height: 1.6;
+}
+.workspace-root .route-warnings a {
+  color: #7c2114;
+  font-weight: 600;
+}
 .workspace-root .attention-footer {
   display: flex;
   flex-wrap: wrap;
@@ -821,6 +889,7 @@
   color: var(--accent);
 }
 .workspace-root .chat-answer p {
+  white-space: pre-line;
   font-size: 12px;
 }
 @media (min-width: 1200px) {
