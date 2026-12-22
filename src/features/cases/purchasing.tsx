@@ -102,7 +102,7 @@ export function CasePurchasing({
                       purchaseId: purchase.id!,
                     },
                     purchase.approved
-                      ? "Příjem potvrzen pouze u zakázky; sklad nebyl změněn."
+                      ? "Příjem potvrzen. Množství se přičetlo na sklad."
                       : "Nákup schválen pouze v demo režimu.",
                   )
                 }
