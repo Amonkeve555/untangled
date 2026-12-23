@@ -5,6 +5,7 @@ import { useDemoRepository } from "@/demo/repository";
 import type { DeliveryCommand } from "@/domain/deliveries";
 import { normalizeTime, type DeliveryRun } from "@/domain/delivery-runs";
 import { deliveryNotice, mailtoHref } from "@/domain/delivery-notice";
+import { NoticeSend } from "./notice-send";
 
 /** Agreed time window for one stop; saved on blur or Enter like the load field. */
 export function WindowInput({
@@ -88,7 +89,8 @@ export function StopNotice({
   const repository = useDemoRepository();
   const [open, setOpen] = useState(false),
     [body, setBody] = useState(""),
-    [copied, setCopied] = useState(false);
+    [copied, setCopied] = useState(false),
+    [reviewing, setReviewing] = useState(false);
   const notice = deliveryNotice(
     repository.state,
     run.id,
@@ -137,13 +139,23 @@ export function StopNotice({
           rows={9}
           maxLength={2000}
           value={body}
+          readOnly={reviewing}
           onChange={(event) => setBody(event.target.value)}
         />
       </label>
       <p className="delivery-muted">
-        Aplikace nic sama neodesílá. Text zkontrolujte a odešlete ze svého
-        e-mailu.
+        Aplikace nic neodešle bez vaší kontroly. Text pošlete ze svého e-mailu,
+        nebo po kontrole přímo z aplikace.
       </p>
+      <NoticeSend
+        runId={run.id}
+        stopId={stopId}
+        to={notice.to}
+        subject={notice.subject}
+        body={body}
+        onReviewing={setReviewing}
+        onSent={() => setOpen(false)}
+      />
       <div className="delivery-form-actions">
         <a
           className="button primary"

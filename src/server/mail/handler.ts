@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { WorkspaceScope } from "@/domain/workspace-access";
+import type { DemoState } from "@/demo/schema";
 import {
   connectMailbox,
   disconnectMailbox,
@@ -550,6 +551,129 @@ export async function handleMailCommand(
         ? markReplySent(state, mail.id, mail.draft, new Date().toISOString())
         : state;
     }
+    if (command.kind === "mail-notice-resolve") {
+      if (snapshot.role !== "owner")
+        throw new Error("Výsledek odeslání potvrzuje vlastník firmy.");
+      const target = noticeTarget(state, command.runId, command.stopId);
+      try {
+        await deps.credentials.resolveSend(scope, target.key, command.outcome);
+      } catch {
+        throw new Error("Není co potvrzovat. Obnovte stránku.");
+      }
+      report = { resolved: command.outcome };
+      return command.outcome === "sent"
+        ? markNoticeSent(
+            state,
+            command.runId,
+            command.stopId,
+            new Date().toISOString(),
+          )
+        : state;
+    }
+    if (command.kind === "mail-notice") {
+      if (snapshot.role !== "owner" && snapshot.role !== "operator")
+        throw new Error("Pro odesílání nemáte oprávnění.");
+      const target = noticeTarget(state, command.runId, command.stopId);
+      const box = (state.mailboxes ?? []).find(
+        (item) => item.id === command.mailboxId,
+      );
+      if (!box || box.connection !== "connected" || !box.address)
+        throw new Error("Schránka pro odeslání není připojená.");
+      const credential = credentialList
+        .parse(await deps.credentials.read(scope))
+        .find((item) => item.mailboxId === box.id);
+      if (!credential?.smtpHost || !credential.smtpPort)
+        throw new Error(
+          "Schránka nemá nastavené odesílání. Připojte ji v Nastavení znovu.",
+        );
+      const envelope = {
+        mailboxId: box.id,
+        from: box.address,
+        to: command.to,
+        subject: command.subject.trim(),
+      };
+      const payloadHash = createHash("sha256")
+        .update(
+          JSON.stringify([
+            envelope.mailboxId,
+            envelope.to,
+            envelope.subject,
+            command.body,
+          ]),
+        )
+        .digest("hex");
+      const begun = beginResult.parse(
+        await deps.credentials.beginSend(scope, {
+          mailId: target.key,
+          mailboxId: box.id,
+          payloadHash,
+          recipient: envelope.to,
+          subject: envelope.subject,
+        }),
+      );
+      const now = new Date().toISOString();
+      if (begun.status === "sent") {
+        if (!begun.sameContent)
+          throw new Error(
+            "Avízo na tento termín už bylo odesláno s jiným textem.",
+          );
+        report = { send: "sent", repeated: true };
+        return markNoticeSent(state, command.runId, command.stopId, now);
+      }
+      if (begun.status === "limit")
+        throw new Error("Denní limit 100 odeslaných e-mailů je vyčerpán.");
+      if (begun.status !== "new" || begun.id === undefined)
+        throw new Error(
+          "Předchozí odeslání avíza nemá potvrzený výsledek. Zkontrolujte složku Odeslané ve své schránce a výsledek potvrďte.",
+        );
+      const sendId = begun.id;
+      try {
+        const password = openMailSecret(
+          key,
+          scope.tenantId,
+          box.id,
+          credential.secret,
+        );
+        const sent = await deps.sender.send(
+          {
+            smtpHost: credential.smtpHost,
+            smtpPort: credential.smtpPort,
+            username: credential.username,
+            password,
+          },
+          { ...envelope, fromName: box.label },
+          command.body,
+          [],
+        );
+        await deps.credentials.completeSend(
+          scope,
+          sendId,
+          "sent",
+          sent.messageId,
+          null,
+        );
+        let copied = false;
+        try {
+          copied = await deps.reader.appendSent(
+            {
+              imapHost: credential.imapHost,
+              username: credential.username,
+              password,
+            },
+            sent.raw,
+          );
+        } catch {}
+        report = { send: "sent", copiedToSent: copied };
+        return markNoticeSent(state, command.runId, command.stopId, now);
+      } catch (error) {
+        const failure =
+          error instanceof MailSendError ? error : classifySmtpError(error);
+        await deps.credentials
+          .completeSend(scope, sendId, failure.outcome, null, failure.message)
+          .catch(() => {});
+        throw new Error(failure.message);
+      }
+    }
     if (command.kind === "mail-send") {
       if (snapshot.role !== "owner" && snapshot.role !== "operator")
         throw new Error("Pro odesílání nemáte oprávnění.");
@@ -777,4 +901,52 @@ export async function handleMailCommand(
       );
     }
   return reply({ ...body, ...report });
+}
+
+/**
+ * Ledger key of a delivery notice: one per route, stop, date and time window,
+ * so a changed term can be announced again but the same one never twice.
+ */
+export function noticeKey(
+  runId: string,
+  stopId: string,
+  date: string,
+  window: { from: string; to: string } | undefined,
+) {
+  return `notice-${createHash("sha256")
+    .update(
+      JSON.stringify([
+        runId,
+        stopId,
+        date,
+        window?.from ?? "",
+        window?.to ?? "",
+      ]),
+    )
+    .digest("hex")
+    .slice(0, 40)}`;
+}
+function noticeTarget(state: DemoState, runId: string, stopId: string) {
+  const run = state.deliveryRuns?.find((item) => item.id === runId);
+  if (!run || !run.stops.includes(stopId))
+    throw new Error("Zastávka už v trase není. Obnovte stránku.");
+  return {
+    run,
+    key: noticeKey(run.id, stopId, run.date, run.windows?.[stopId]),
+  };
+}
+function markNoticeSent(
+  state: DemoState,
+  runId: string,
+  stopId: string,
+  at: string,
+): DemoState {
+  return {
+    ...state,
+    deliveryRuns: state.deliveryRuns?.map((run) =>
+      run.id === runId
+        ? { ...run, notified: { ...run.notified, [stopId]: at } }
+        : run,
+    ),
+  };
 }

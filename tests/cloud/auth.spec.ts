@@ -463,6 +463,94 @@ test("proof of delivery saves who received it and a photo as an order document",
   ).toBeVisible();
 });
 
+test("delivery notice is sent from the app only after review", async ({
+  page,
+}) => {
+  await page.goto("/login");
+  await page
+    .getByLabel("E-mail", { exact: true })
+    .fill("tester@example.invalid");
+  await page.getByLabel("Heslo", { exact: true }).fill("fixture-password-only");
+  await page.getByRole("button", { name: "Přihlásit se" }).click();
+  await page.goto("/deliveries");
+  await expect(
+    page.getByRole("button", { name: "+ Nová trasa" }),
+  ).toBeVisible();
+  if (!(await page.locator(".delivery-run-tab").count()))
+    await page.getByRole("button", { name: "+ Nová trasa" }).click();
+  await page.locator(".delivery-run-tab").first().click();
+  // A manual stop of its own, so earlier specs' finished stops do not matter.
+  await page.getByRole("button", { name: "+ Ruční zastávka" }).click();
+  await page.getByLabel("Co se veze nebo vyzvedává").fill("Avízo test");
+  await page.getByRole("combobox", { name: "Adresa" }).fill("Brno, Hájecká 12");
+  await page.getByRole("button", { name: "Uložit zastávku" }).click();
+  const stop = page
+    .locator(".delivery-run-detail .delivery-stop")
+    .filter({ hasText: "Avízo test" })
+    .first();
+  await stop.getByRole("button", { name: /^Avízo/ }).click();
+  // Without a connected mailbox only the own mail program is offered.
+  await expect(
+    stop.getByText(
+      "Odeslat přímo z aplikace jde po připojení firemní schránky",
+    ),
+  ).toBeVisible();
+  // Pretend a connected mailbox; the mail command itself is intercepted.
+  await page.route("**/api/workspace", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch();
+    const body = await response.json();
+    body.state.mailboxes = [
+      {
+        id: "mbx-test",
+        label: "Firma",
+        address: "firma@example.cz",
+        provider: "Gmail",
+        connection: "connected",
+      },
+    ];
+    await route.fulfill({ response, json: body });
+  });
+  let sent: Record<string, unknown> | null = null;
+  await page.route("**/api/mail", async (route) => {
+    sent =
+      route.request().postDataJSON().command ?? route.request().postDataJSON();
+    await route.fulfill({
+      status: 400,
+      json: { error: "Testovací odmítnutí." },
+    });
+  });
+  await page.reload();
+  await page.locator(".delivery-run-tab").first().click();
+  const again = page
+    .locator(".delivery-run-detail .delivery-stop")
+    .filter({ hasText: "Avízo test" })
+    .first();
+  await again.getByRole("button", { name: /^Avízo/ }).click();
+  await again.getByLabel("E-mail zákazníka").fill("zakaznik@example.cz");
+  await again
+    .getByRole("button", { name: "Zkontrolovat a odeslat z aplikace" })
+    .click();
+  const review = again.getByRole("group", { name: "Kontrola avíza" });
+  await expect(review).toContainText("firma@example.cz");
+  await expect(review).toContainText("zakaznik@example.cz");
+  await expect(again.getByLabel("Text avíza")).toHaveAttribute("readonly", "");
+  const sendButton = review.getByRole("button", { name: "Odeslat avízo" });
+  await expect(sendButton).toBeDisabled();
+  expect(sent).toBeNull();
+  await review.getByRole("switch").check();
+  await sendButton.click();
+  await expect(review.getByRole("alert")).toContainText("Testovací odmítnutí.");
+  expect(sent).toMatchObject({
+    kind: "mail-notice",
+    mailboxId: "mbx-test",
+    to: "zakaznik@example.cz",
+  });
+  expect(String((sent as unknown as { body: string }).body)).toBe(
+    await again.getByLabel("Text avíza").inputValue(),
+  );
+});
+
 test("settings reset is scoped to the signed-in demo workspace and failures leave data intact", async ({
   page,
 }) => {

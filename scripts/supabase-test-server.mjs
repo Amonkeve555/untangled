@@ -39,6 +39,7 @@ for (const name of [
   "20261216173205_mail_sending.sql",
   "20261216202843_workspace_changes.sql",
   "20261216214444_workspace_rows.sql",
+  "20261223084142_delivery_notice_send.sql",
 ]) {
   await db.exec(
     await readFile(
