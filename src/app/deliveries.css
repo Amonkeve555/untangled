@@ -1113,3 +1113,15 @@
 .delivery-split-group p {
   margin: 8px 0 4px;
 }
+.route-map {
+  height: 380px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  margin: 8px 0;
+  z-index: 0;
+}
+.route-map-logo img {
+  display: block;
+  height: 30px;
+}

@@ -73,6 +73,10 @@ export type MapyRouteResult = {
   webUrl: string;
   /** PNG of the route as a data URL, or null when the map image failed. */
   mapImage: string | null;
+  /** Simplified route line [lon, lat] for the interactive map. */
+  line?: [number, number][];
+  /** Signed permission to load map tiles through /api/maps/tile. */
+  tiles?: { exp: number; sig: string };
 };
 /** Proposed visiting order from /api/maps/optimize (indices into the sent places). */
 export type MapyOptimizeResult = {

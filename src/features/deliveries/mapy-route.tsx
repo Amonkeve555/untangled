@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { Button } from "@/components/ui";
+import { RouteMap } from "./route-map";
 import {
   kmInput,
   maxRouteStops,
@@ -50,6 +51,7 @@ export function MapyRoute({
   /** Sorting is offered but blocked (e.g. the run is already on the road). */
   reorderLocked?: boolean;
 }) {
+  const [interactive, setInteractive] = useState(false);
   const timed = windows.some(Boolean);
   const [departure, setDeparture] = useState("07:00"),
     [service, setService] = useState("15");
@@ -276,7 +278,22 @@ export function MapyRoute({
             {current.minutes > 0 && <> · asi {current.minutes} min jízdy</>}
             {current.roundTrip ? " · s návratem" : " · bez návratu"}
           </p>
-          {current.mapImage ? (
+          {current.tiles && current.line && (
+            <Button
+              aria-pressed={interactive}
+              onClick={() => setInteractive(!interactive)}
+            >
+              {interactive ? "Zobrazit obrázek mapy" : "Zobrazit mapu"}
+            </Button>
+          )}
+          {interactive && current.tiles && current.line ? (
+            <RouteMap
+              points={current.points}
+              line={current.line}
+              tiles={current.tiles}
+              stops={places.length}
+            />
+          ) : current.mapImage ? (
             // A data URL from our own API; next/image adds nothing here.
             // eslint-disable-next-line @next/next/no-img-element
             <img

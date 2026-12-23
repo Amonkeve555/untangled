@@ -105,6 +105,10 @@ test("measures a round trip from Sivice through the stops in order", async () =>
     ["label:S", "label:1", "label:2"],
   );
   assert.match(map.searchParams.get("shapes")!, /path:\[\(16\.78,49\.2;/);
+  // Interactive map: the route line and a signed tile token, never the key.
+  assert.deepEqual(data.line[0], [16.78, 49.2]);
+  assert.equal(typeof data.tiles.exp, "number");
+  assert.equal(typeof data.tiles.sig, "string");
 });
 
 test("a failed map picture still returns the kilometers", async () => {
