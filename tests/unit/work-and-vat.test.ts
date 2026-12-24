@@ -13,6 +13,7 @@ import {
 import {
   applyCaseCommand,
   caseShortages,
+  transportProduct,
   type CaseCommand,
 } from "../../src/domain/cases";
 import {
@@ -25,6 +26,8 @@ import {
   saveCompanyProfile,
   type CompanyForm,
 } from "../../src/domain/company";
+import { deliveryTotals } from "../../src/domain/deliveries";
+import { driverSheet } from "../../src/domain/driver-sheet";
 import { createInquiry } from "../../src/domain/inquiries";
 import { inventoryItems } from "../../src/domain/inventory";
 import {
@@ -163,6 +166,30 @@ test("work and transport have a price, no stock and a place in calculations", ()
   assert.deepEqual(caseShortages(state, quote), ["0", "0", "0"]);
   assert.equal(caseTotals(quote).net, "24377.00");
   assert.ok(printed(state).includes("16 hod"));
+  // The driver loads and hands over goods only; the route costs what the price list says.
+  const ordered = run(run(state, { kind: "approve-quote" }), {
+    kind: "confirm",
+  });
+  const stops = [ordered.orders[0].id!];
+  const sheet = driverSheet(
+    {
+      ...ordered,
+      route: [0],
+      routeOrderIds: stops,
+      deliveryRuns: [
+        { id: "run-a", date: "2026-12-24", name: "", km: 42, stops },
+      ],
+    },
+    "run-a",
+  )!;
+  assert.deepEqual(
+    sheet.stops[0].goods.map((item) => item.name),
+    ["Prkno modřín"],
+  );
+  assert.equal(
+    deliveryTotals(42, transportProduct(state)!.price).net,
+    "777.00",
+  );
 
   // The same request again is the same item, another one of that name is refused.
   const again = service(1, "Montáž", "hod", "600");
