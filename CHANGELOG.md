@@ -1,6 +1,6 @@
 # Co je nového
 
-Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo, značku v Gitu a stejný text v [GitHub Releases](https://github.com/Amonkeve555/untangled/releases). Jak se vydává a jak se vrátit zpět, popisuje [docs/RELEASES.md](docs/RELEASES.md).
+Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
 ## 0.14.1 – 24. 12. 2026
 

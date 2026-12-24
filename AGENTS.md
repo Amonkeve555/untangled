@@ -62,7 +62,7 @@ Report changes, validation, and material limitations. Keep documentation aligned
 
 ## Releases
 
-See docs/RELEASES.md (team decision 2026-12-24). Every published change is one versioned release: raise the version in `package.json`, add a Czech entry for the whole team on top of `CHANGELOG.md`, and create the matching GitHub release once production is live. There are no database backups, so write new information only as optional fields of records that keep unknown fields; the previous version must be able to load and save it (`tests/unit/newer-data.test.ts`). Migrations are separate, additive releases.
+See docs/RELEASES.md (team decision 2026-12-24). Every published change is one versioned release: raise the version in `package.json`, add a Czech entry for the whole team on top of `CHANGELOG.md`, and squash-merge it as one commit titled `<number>: <what changed>`. There are no database backups, so write new information only as optional fields of records that keep unknown fields; the previous version must be able to load and save it (`tests/unit/newer-data.test.ts`). Migrations are separate, additive releases.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
