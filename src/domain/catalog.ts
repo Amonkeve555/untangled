@@ -7,6 +7,16 @@ import { materialUnits } from "./purchasing";
 
 /** Units accepted for user-added stock items (also enforced by the database writer). */
 export const catalogUnits = materialUnits;
+/** Units of work, transport and other services, which have no stock (same enforcement). */
+export const serviceUnits = [
+  "hod",
+  "den",
+  "km",
+  "ks",
+  "m",
+  "m²",
+  "m³",
+] as const;
 const amount = z
   .string()
   .trim()
@@ -107,6 +117,12 @@ const productFields = {
   cost: amount,
   price: amount,
 };
+const serviceFields = {
+  name: z.string().trim().min(1).max(200),
+  unit: z.enum(serviceUnits),
+  cost: amount,
+  price: amount,
+};
 const supplierFields = {
   name: z.string().trim().min(1).max(200),
   focus: z.string().trim().max(200),
@@ -167,6 +183,21 @@ export const catalogCommandSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
+      kind: z.literal("catalog-add-service"),
+      requestId: z.string().uuid(),
+      ...serviceFields,
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("catalog-edit-service"),
+      productId: supplierId,
+      expected: z.string().max(10000),
+      ...serviceFields,
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal("catalog-add-product"),
       requestId: z.string().uuid(),
       name: z.string().trim().min(1).max(200),
@@ -184,6 +215,21 @@ const decimal = (value: string) => new Decimal(value.replace(",", "."));
 const key = (text: string) => text.trim().toLocaleLowerCase("cs");
 const pick = <T extends object, K extends keyof T>(o: T, keys: K[]) =>
   Object.fromEntries(keys.map((k) => [k, o[k]])) as Pick<T, K>;
+
+/** Two items with one name and unit could not be told apart in a calculation. */
+const assertFreeName = (
+  state: DemoState,
+  item: { name: string; unit: string },
+  id = "",
+) => {
+  if (
+    getProducts(state).some(
+      (p) =>
+        p.id !== id && key(p.name) === key(item.name) && p.unit === item.unit,
+    )
+  )
+    throw new Error("Položka s tímto názvem a jednotkou už existuje.");
+};
 
 /**
  * Appends a fictional supplier or stocked item. Existing entries are never edited.
@@ -276,7 +322,7 @@ export function applyCatalogCommand(
   if (command.kind === "catalog-edit-product") {
     const product = state.products.find((p) => p.id === command.productId);
     if (!product) throw new Error("Položka už není dostupná.");
-    if (product.service) throw new Error("Tuto položku nelze upravit.");
+    if (product.service) throw new Error("Práce a služby se upravují zvlášť.");
     const quoted = isQuotationProduct(state, product.id);
     if (
       quoted &&
@@ -314,15 +360,7 @@ export function applyCatalogCommand(
       return source;
     if (productSignature(state, product) !== command.expected)
       throw new Error("Položka se mezitím změnila. Obnovte stránku.");
-    if (
-      getProducts(draft).some(
-        (p) =>
-          p.id !== next.id &&
-          key(p.name) === key(next.name) &&
-          p.unit === next.unit,
-      )
-    )
-      throw new Error("Položka s tímto názvem a jednotkou už existuje.");
+    assertFreeName(draft, next, next.id);
     if (
       command.unit !== product.unit &&
       state.purchases.some((p) => p.productId === product.id)
@@ -337,7 +375,7 @@ export function applyCatalogCommand(
     if (!product) return source;
     if (productSignature(state, product) !== command.expected)
       throw new Error("Položka se mezitím změnila. Obnovte stránku.");
-    if (isQuotationProduct(state, product.id) || product.service)
+    if (isQuotationProduct(state, product.id))
       throw new Error("Tuto položku používají nabídky, nelze ji smazat.");
     if (productBlockers(state, product.id).length)
       throw new Error(
@@ -381,6 +419,31 @@ export function applyCatalogCommand(
     else delete supplier.contacts;
     return demoSchema.parse(state);
   }
+  if (command.kind === "catalog-edit-service") {
+    const service = state.products.find((p) => p.id === command.productId);
+    if (!service?.service) throw new Error("Položka už není dostupná.");
+    if (
+      isQuotationProduct(state, service.id) &&
+      (command.name !== service.name || command.unit !== service.unit)
+    )
+      throw new Error(
+        "Název a jednotku této položky používají nabídky, proto je nelze změnit.",
+      );
+    const next = {
+      ...service,
+      name: command.name,
+      unit: command.unit,
+      price: decimal(command.price).toNumber(),
+      cost: decimal(command.cost).toNumber(),
+    };
+    if (productSignature(state, service) === productSignature(state, next))
+      return source;
+    if (productSignature(state, service) !== command.expected)
+      throw new Error("Položka se mezitím změnila. Obnovte stránku.");
+    assertFreeName(state, next, next.id);
+    state.products = state.products.map((p) => (p === service ? next : p));
+    return demoSchema.parse(state);
+  }
   const id = `product-${command.requestId}`;
   const existing = state.products.find((p) => p.id === id);
   if (existing) {
@@ -388,12 +451,20 @@ export function applyCatalogCommand(
       throw new Error("Požadavek už byl použit s jiným obsahem.");
     return source;
   }
-  if (
-    getProducts(state).some(
-      (p) => key(p.name) === key(command.name) && p.unit === command.unit,
-    )
-  )
-    throw new Error("Položka s tímto názvem a jednotkou už existuje.");
+  assertFreeName(state, command);
+  if (command.kind === "catalog-add-service") {
+    state.products.push({
+      id,
+      name: command.name,
+      unit: command.unit,
+      price: decimal(command.price).toNumber(),
+      cost: decimal(command.cost).toNumber(),
+      stock: null,
+      service: true,
+      supplier: "",
+    });
+    return demoSchema.parse(state);
+  }
   const supplier = command.supplierId
     ? state.suppliers.find((s) => s.id === command.supplierId)
     : null;

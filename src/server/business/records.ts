@@ -26,7 +26,6 @@ const line = z
     id,
     position,
     product_id: id,
-    // "hod" and "den" come with work in the price list of the next version.
     unit: z.enum(["ks", "m", "m²", "m³", "bal", "kg", "km", "hod", "den"]),
     quantity: decimal,
     cost: decimal,

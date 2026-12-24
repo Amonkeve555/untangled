@@ -45,7 +45,7 @@ export function CompanySettings() {
     window.addEventListener("beforeunload", leave);
     return () => window.removeEventListener("beforeunload", leave);
   }, [draft]);
-  const change = (field: keyof CompanyForm, value: string) => {
+  const change = (field: keyof CompanyForm, value: string | boolean) => {
     setDraft({ ...form, [field]: value });
     setError("");
     setNotice("");
@@ -67,8 +67,7 @@ export function CompanySettings() {
         <div>
           <h2>Údaje na nabídkách</h2>
           <p className="settings-muted">
-            Tisknou se na každou nabídku, kterou pošlete zákazníkovi. Nabídky
-            zatím počítají s DPH 21 %.
+            Tisknou se na každou nabídku, kterou pošlete zákazníkovi.
           </p>
         </div>
         <Link className="button" href="/settings">
@@ -103,6 +102,24 @@ export function CompanySettings() {
                 />
               </label>
             ))}
+            <label className="mail-settings-option company-vat">
+              <input
+                type="checkbox"
+                role="switch"
+                className="mail-switch-input"
+                checked={form.vatPayer}
+                onChange={(event) => change("vatPayer", event.target.checked)}
+              />
+              <span className="mail-switch" aria-hidden="true" />
+              <span>
+                Jsme plátci DPH
+                <small>
+                  {form.vatPayer
+                    ? "Sazbu 21 nebo 12 % vyberete v kalkulaci."
+                    : "Nabídky budou bez DPH a s poznámkou, že nejste plátce."}
+                </small>
+              </span>
+            </label>
             <label className="company-note">
               Text pod cenami
               <textarea

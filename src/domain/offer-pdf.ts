@@ -1,7 +1,7 @@
 import { base64Bytes, jpegInfo } from "./logo";
 import { offerDay, type OfferContent } from "./offer";
 import { PAGE, PdfWriter, type PdfColor } from "./pdf-writer";
-import { vatLabel } from "./totals";
+import { hasVat, vatLabel } from "./totals";
 
 const INK: PdfColor = [0.11, 0.11, 0.12],
   MUTED: PdfColor = [0.38, 0.38, 0.41],
@@ -25,6 +25,7 @@ const amount = (value: number) =>
 /** The offer as an A4 document. The same content always gives the same file. */
 export function offerPdf(content: OfferContent) {
   const title = `Cenová nabídka ${content.number}`;
+  const taxed = hasVat(content.vatRate);
   const pdf = new PdfWriter({
     title,
     author: content.supplier.name,
@@ -132,7 +133,7 @@ export function offerPdf(content: OfferContent) {
     for (const [text, x] of [
       ["Množství", COLUMNS.quantity],
       ["Cena za jednotku", COLUMNS.price],
-      ["Celkem bez DPH", COLUMNS.net],
+      [taxed ? "Celkem bez DPH" : "Celkem", COLUMNS.net],
     ] as const)
       pdf.text(text, x, at, { size: 8, color: MUTED, align: "right" });
     y += 22;
@@ -180,11 +181,20 @@ export function offerPdf(content: OfferContent) {
     sum("Cena před slevou", content.discount.subtotal);
     sum(content.discount.label, `-${content.discount.amount}`);
   }
-  sum("Celkem bez DPH", content.net);
-  sum(vatLabel(content.vatRate), content.vat);
+  if (taxed) {
+    sum("Celkem bez DPH", content.net);
+    sum(vatLabel(content.vatRate), content.vat);
+  }
   pdf.line(COLUMNS.price - 96, y - 7, RIGHT, y - 7, { color: RULE });
   y += 10;
-  sum("Celkem s DPH", content.gross, true);
+  sum(taxed ? "Celkem s DPH" : "Celkem", content.gross, true);
+  if (!taxed) {
+    pdf.text("Dodavatel není plátcem DPH.", COLUMNS.price - 96, y - 4, {
+      size: 9,
+      color: MUTED,
+    });
+    y += 14;
+  }
 
   if (content.note) {
     y += 8;

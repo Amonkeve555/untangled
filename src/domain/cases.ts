@@ -1,10 +1,15 @@
 import Decimal from "decimal.js";
 import { z } from "zod";
-import { demoSchema, type DemoQuote, type DemoState } from "@/demo/schema";
+import {
+  demoSchema,
+  vatRates,
+  type DemoQuote,
+  type DemoState,
+} from "@/demo/schema";
 import { isAnswered, isLiveId, isRealMail } from "./mail-flags";
 import { recordOffer, recordReminder } from "./offer";
 import { MAX_PROPOSED_LINES } from "./quote-proposal";
-import { caseTotals, discountOf, vatRate } from "./totals";
+import { caseTotals, discountOf, draftTaxRate, vatRate } from "./totals";
 import { dispatchedStatuses, reservations } from "./stock";
 import {
   caseRecord,
@@ -76,6 +81,14 @@ export const caseCommandSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({ ...base, kind: z.literal("transport"), km: z.string().max(30) })
+    .strict(),
+  // One VAT rate for the whole calculation; a company outside VAT has nothing to choose.
+  z
+    .object({
+      ...base,
+      kind: z.literal("tax-rate"),
+      rate: z.enum(["0.21", "0.12"]),
+    })
     .strict(),
   // Discount on the whole calculation; an empty value removes it.
   z
@@ -180,6 +193,11 @@ export function parseCaseNumber(raw: string, quantity = false) {
     );
   return number.toNumber();
 }
+/** The field is stored only when it differs from the usual rate. */
+export function setTaxRate(quote: DemoQuote, rate: string | undefined) {
+  if (rate) quote.taxRate = rate;
+  else delete quote.taxRate;
+}
 function seal(quote: DemoQuote, now: string) {
   const version = quote.version ?? 1;
   if (quote.approvedRevisions?.some((revision) => revision.version === version))
@@ -259,6 +277,7 @@ export function applyCaseCommand(
     "place",
     "transport",
     "discount",
+    "tax-rate",
   ].includes(command.kind);
   if (editable && quote.state !== "Koncept")
     throw new Error(
@@ -338,7 +357,7 @@ export function applyCaseCommand(
       const product = transportProduct(state);
       if (!product)
         throw new Error(
-          "V ceníku chybí položka dopravy s jednotkou km. Přidejte ji v Nastavení → Zboží.",
+          "V ceníku chybí doprava za kilometr. Přidejte ji ve Skladu mezi práce a služby.",
         );
       const existing = quote.lines.find((line) => {
         try {
@@ -352,6 +371,14 @@ export function applyCaseCommand(
       log(`Doprava ${String(km).replace(".", ",")} km podle Mapy.com`);
       break;
     }
+    case "tax-rate":
+      if (state.companyProfile?.vatPayer === false)
+        throw new Error("Firma není plátcem DPH, nabídka je bez daně.");
+      setTaxRate(
+        quote,
+        command.rate === vatRates[0] ? undefined : command.rate,
+      );
+      break;
     case "discount": {
       const version = quote.version ?? 1;
       const value = command.value.trim()
@@ -409,6 +436,8 @@ export function applyCaseCommand(
       // The new version starts with the same prices, so also with the same discount.
       if (discount)
         quote.discounts!.push({ ...discount, version: quote.version });
+      // The company may have become a VAT payer, or stopped being one, in the meantime.
+      setTaxRate(quote, draftTaxRate(state, quote.taxRate));
       log(`Vytvořena revize ${quote.version}${demo}`);
       break;
     }

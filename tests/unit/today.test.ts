@@ -322,6 +322,7 @@ test("first steps are ticked by the data and leave when done or hidden", () => {
     web: "",
     offerDays: "30",
     offerNote: "",
+    vatPayer: true,
   });
   assert.deepEqual(done(state), [true, false, false, false]);
   assert.equal(firstStepsVisible(state), true);

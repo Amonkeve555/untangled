@@ -1,9 +1,6 @@
 import { z } from "zod";
 import fixtures from "./fixtures.json";
-/**
- * VAT rates a stored calculation can have ("0" means no VAT). New ones still use only 21 %;
- * the others are read already, so data of the next version load here too (docs/RELEASES.md).
- */
+/** VAT rates of a calculation; the first is the usual one, "0" is a company outside VAT. */
 export const vatRates = ["0.21", "0.12", "0"] as const;
 const nonnegative = z.number().finite().nonnegative();
 const integer = z.number().int().nonnegative();
@@ -130,6 +127,8 @@ export const companyProfileSchema = z
     offerNote: z.string().max(2000).optional(),
     /** Picture from `companyLogos`; the picture itself is stored only once. */
     logoId: z.string().max(64).optional(),
+    /** False for a company that does not pay VAT; missing means it does. */
+    vatPayer: z.boolean().optional(),
   })
   .passthrough();
 /** One version of an offer that left for the customer, as it was sent. */
@@ -178,7 +177,7 @@ const quote = z
     purchaseCreated: z.boolean().optional(),
     version: z.number().int().positive().optional(),
     lineSequence: z.number().int().positive().optional(),
-    /** VAT of a draft when it is not the usual 21 %; approving seals it with the revision. */
+    /** VAT when it is not the usual 21 % (`vatRate`); approving seals it with the revision. */
     taxRate: z.string().max(10).optional(),
     /** Discount per version, "percent" or "amount" in CZK without VAT (`discountOf`). */
     discounts: z

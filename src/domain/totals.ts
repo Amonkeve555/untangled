@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { vatRates, type DemoQuote } from "@/demo/schema";
+import { vatRates, type DemoQuote, type DemoState } from "@/demo/schema";
 
 const ExactDecimal = Decimal.clone({ precision: 40 });
 const money = (value: Decimal.Value) =>
@@ -26,6 +26,24 @@ type Priced = Pick<DemoQuote, "lines" | "version" | "discounts" | "taxRate">;
 /** VAT rate of a calculation or of an approved revision. */
 export const vatRate = (quote: Pick<DemoQuote, "taxRate">) =>
   vatRates.find((rate) => rate === quote.taxRate) ?? vatRates[0];
+/** False for a company outside VAT: it has one final price and prints no tax. */
+export const hasVat = (rate: string) => rate !== "0";
+/** The final price in words: "12 500 Kč s DPH", or only the amount outside VAT. */
+export const formatGross = (value: Decimal.Value, rate: string) =>
+  formatMoney(value) + (hasVat(rate) ? " s DPH" : "");
+/**
+ * The rate a draft keeps or starts with. A company outside VAT has none whatever the draft
+ * had before, a payer has the usual one until someone chooses another.
+ */
+export const draftTaxRate = (
+  state: Pick<DemoState, "companyProfile">,
+  taxRate?: string,
+) =>
+  state.companyProfile?.vatPayer === false
+    ? "0"
+    : taxRate === "0"
+      ? undefined
+      : taxRate;
 export const vatLabel = (rate: string) =>
   `DPH ${new Decimal(rate).times(100).toString()} %`;
 /**

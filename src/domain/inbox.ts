@@ -7,6 +7,7 @@ import {
   isWrittenInquiry,
   senderParts,
 } from "./mail-flags";
+import { draftTaxRate } from "./totals";
 export type InboxProvider = string;
 export const inboxHref = (mailId?: string) =>
   "/inbox" + (mailId ? `?mail=${encodeURIComponent(mailId)}` : "");
@@ -127,6 +128,7 @@ export function ensureDemoQuote(state: DemoState, id: string) {
   const used = new Set(state.quotes.map((quote) => quote.id));
   let sequence = 1001;
   while (used.has(`N-${sequence}`)) sequence++;
+  const taxRate = draftTaxRate(state);
   const quote = {
     id: `N-${sequence}`,
     mail: index,
@@ -134,6 +136,7 @@ export function ensureDemoQuote(state: DemoState, id: string) {
     subject: mail.subject,
     place: id === "demo-mail-1" ? "Brno" : "",
     state: "Koncept" as const,
+    ...(taxRate ? { taxRate } : {}),
     lines: preset.map(([pid, qty]) => ({
       pid,
       qty,

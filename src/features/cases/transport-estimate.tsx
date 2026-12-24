@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui";
 import { formatMoney } from "@/domain/dashboard";
@@ -89,7 +90,8 @@ export function TransportEstimate({
       </div>
       {pricePerKm === null && (
         <p className="case-muted">
-          V ceníku chybí položka dopravy s jednotkou km.
+          V ceníku chybí doprava za kilometr.{" "}
+          <Link href="/inventory#sluzby">Přidat ji do ceníku ↗</Link>
         </p>
       )}
       {error && (

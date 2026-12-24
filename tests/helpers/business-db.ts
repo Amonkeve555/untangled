@@ -11,6 +11,7 @@ export interface SqlDb {
   ): Promise<{ rows: T[] }>;
   exec(text: string): Promise<unknown>;
 }
+export const workAndVatMigration = "20261224224500_work_and_vat_rates.sql";
 export const migrationNames = [
   "20261212195436_business_hub_demo_workspaces.sql",
   "20261213125814_business_records.sql",
@@ -38,11 +39,17 @@ export const migrationNames = [
   "20261216202843_workspace_changes.sql",
   "20261216214444_workspace_rows.sql",
   "20261223084142_delivery_notice_send.sql",
+  workAndVatMigration,
 ];
 /** Supabase-like roles and auth stubs; role creation tolerates a shared cluster. */
 export const authBootstrapSql = `do $r$ begin create role anon; exception when duplicate_object then null; end $r$;do $r$ begin create role authenticated; exception when duplicate_object then null; end $r$;create schema auth;create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);create function auth.uid() returns uuid language sql stable as $f$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $f$;create function auth.jwt() returns jsonb language sql stable as $f$ select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb $f$;grant usage on schema public,auth to anon,authenticated;grant execute on function auth.uid(),auth.jwt() to anon,authenticated;`;
 export async function businessDb<D extends SqlDb = PGlite>(
-  options: { emptyWorkspaces?: boolean; outboxProcessing?: boolean } = {},
+  options: {
+    emptyWorkspaces?: boolean;
+    outboxProcessing?: boolean;
+    /** False keeps the database as it was before 0.23.0. */
+    workAndVat?: boolean;
+  } = {},
   existing?: D,
 ) {
   const db = (existing ?? new PGlite()) as D;
@@ -57,9 +64,11 @@ export async function businessDb<D extends SqlDb = PGlite>(
         name === "20261214173030_supplier_contacts.sql" ||
         name === "20261214183616_catalog_editing.sql" ||
         name === "20261214200116_quote_catalog_goods.sql" ||
-        name === "20261215082901_stock_movements.sql")
+        name === "20261215082901_stock_movements.sql" ||
+        name === workAndVatMigration)
     )
       continue;
+    if (options.workAndVat === false && name === workAndVatMigration) continue;
     if (
       options.outboxProcessing === false &&
       name === "20261214142114_outbox_processing.sql"

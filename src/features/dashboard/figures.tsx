@@ -99,7 +99,9 @@ export function Figures({ state }: { state: DemoState }) {
           </Link>
         ))}
       </div>
-      <p className="figures-note">Částky jsou bez DPH.</p>
+      {state.companyProfile?.vatPayer !== false && (
+        <p className="figures-note">Částky jsou bez DPH.</p>
+      )}
     </>
   );
 }

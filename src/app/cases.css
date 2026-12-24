@@ -486,9 +486,19 @@
 .case-workspace .case-discount input {
   width: 92px;
 }
-.case-discount span {
+.case-discount > span:not(.case-vat) {
   color: var(--accent);
   font-weight: 600;
+}
+.case-discount .case-vat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.case-discount .case-vat-note {
+  flex-basis: 100%;
+  margin: 0;
 }
 .case-rounding {
   margin-top: 20px;

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { DemoState } from "@/demo/schema";
 
+import { draftTaxRate } from "./totals";
+
 export const DEFAULT_OFFER_DAYS = 30;
 
 /** Check digit of a Czech company number (IČO). */
@@ -56,6 +58,7 @@ export const companyFormSchema = z
         "Platnost může být 1 až 365 dní.",
       ),
     offerNote: z.string().trim().max(2000),
+    vatPayer: z.boolean(),
   })
   .strict();
 export type CompanyForm = z.input<typeof companyFormSchema>;
@@ -75,6 +78,7 @@ export function companyProfile(
     web: stored.web ?? "",
     offerDays: stored.offerDays ?? DEFAULT_OFFER_DAYS,
     offerNote: stored.offerNote ?? "",
+    vatPayer: stored.vatPayer ?? true,
   };
 }
 export type CompanyProfile = ReturnType<typeof companyProfile>;
@@ -98,8 +102,19 @@ export function saveCompanyProfile(
   const parsed = companyFormSchema.safeParse(form);
   if (!parsed.success) throw new Error(parsed.error.issues[0].message);
   // Fields added by a newer version stay.
-  return {
+  const next = {
     ...state,
     companyProfile: { ...state.companyProfile, ...parsed.data },
+  };
+  // Drafts follow the company; approved prices stay as the customer got them.
+  return {
+    ...next,
+    quotes: state.quotes.map((quote) => {
+      const taxRate = draftTaxRate(next, quote.taxRate);
+      if (quote.state !== "Koncept" || taxRate === quote.taxRate) return quote;
+      const draft = { ...quote, taxRate };
+      if (!taxRate) delete draft.taxRate;
+      return draft;
+    }),
   };
 }

@@ -6,7 +6,7 @@ import type { DemoState } from "@/demo/schema";
 import { invoiceLabel, invoiceState, orderNet } from "@/domain/billing";
 import { pragueDate } from "@/domain/dates";
 import { orderSignature, type OrderCommand } from "@/domain/orders";
-import { caseTotals, formatMoney } from "@/domain/totals";
+import { caseTotals, formatMoney, hasVat, vatRate } from "@/domain/totals";
 
 type Change =
   | { kind: "order-price"; netPrice: string }
@@ -87,7 +87,9 @@ export function BillingCard({
         <p>
           {net === null
             ? "Cena není zadaná."
-            : `${formatMoney(net)} bez DPH${quote ? ` · ${formatMoney(caseTotals(quote).gross)} s DPH` : ""}`}
+            : quote && !hasVat(vatRate(quote))
+              ? formatMoney(net)
+              : `${formatMoney(net)} bez DPH${quote ? ` · ${formatMoney(caseTotals(quote).gross)} s DPH` : ""}`}
         </p>
       )}
       {!order.quoteId && status !== "invoiced" && (
