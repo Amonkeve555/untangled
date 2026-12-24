@@ -1,6 +1,5 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
 import {
   createEmptyState,
   demoSchema,
@@ -16,13 +15,14 @@ import { readAiConfig } from "../../src/server/ai/provider";
 /** An own company with two goods and a conversation of two messages about a terrace. */
 function company() {
   let state: DemoState = createEmptyState();
-  for (const [name, unit, cost, price] of [
-    ["Terasové prkno modřín", "m²", "620", "890"],
-    ["Montážní vruty", "bal", "220", "350"],
+  // Fixed ids: random ones would now and then contain the digits of a price.
+  for (const [request, name, unit, cost, price] of [
+    [1, "Terasové prkno modřín", "m²", "620", "890"],
+    [2, "Montážní vruty", "bal", "220", "350"],
   ] as const)
     state = applyCatalogCommand(state, {
       kind: "catalog-add-product",
-      requestId: randomUUID(),
+      requestId: `00000000-0000-4000-8000-00000000000${request}`,
       name,
       unit,
       supplierId: null,

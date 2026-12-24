@@ -444,13 +444,17 @@ export const demoSchema = z
     )
       ctx.addIssue({ code: "custom", message: "Invalid delivery runs" });
     if (state.stock.length === 0 || state.products?.length === 0) {
+      // Work and services have no stock, so a company with nothing else has none either.
       if (
         state.stock.length !== 0 ||
-        state.products?.length !== 0 ||
-        state.quotes.some(
-          (q) =>
-            q.lines.length || q.approvedRevisions?.some((r) => r.lines.length),
-        )
+        !state.products ||
+        state.products.some((product) => !product.service) ||
+        (state.products.length === 0 &&
+          state.quotes.some(
+            (q) =>
+              q.lines.length ||
+              q.approvedRevisions?.some((r) => r.lines.length),
+          ))
       )
         ctx.addIssue({
           code: "custom",

@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.22.1",
+    "date": "24. 12. 2026",
+    "summary": "Oprava textu a příprava na příští vydání.",
+    "groups": [
+      {
+        "title": "Opravy",
+        "items": [
+          {
+            "lead": "Nové zboží ve Skladu.",
+            "text": "Formulář tvrdil, že nová položka nejde vložit do kalkulace nabídky. Vložit jde, text už to říká."
+          },
+          {
+            "lead": "Firma, která prodává jen práci.",
+            "text": "Aplikace umí načíst ceník bez jediného zboží. Zapisovat ho začne až příští vydání s prací v ceníku."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.22.0",
     "date": "24. 12. 2026",
     "summary": "Nabídka může mít vaše logo a slevu.",
