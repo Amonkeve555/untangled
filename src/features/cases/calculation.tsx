@@ -16,7 +16,6 @@ import { TransportEstimate } from "./transport-estimate";
 import { companyDepot } from "@/domain/delivery-runs";
 /** Discount and VAT of the whole calculation. */
 function PriceTerms({
-  state,
   quoteId,
   quote,
   totals,
