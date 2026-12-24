@@ -57,9 +57,10 @@ export function parseDistance(raw: string) {
     );
   }
 }
-export function deliveryTotals(km: number | string) {
+/** Price of a route; 20 Kč per kilometre belongs to the sample company. */
+export function deliveryTotals(km: number | string, pricePerKm = 20) {
   const net = new Decimal(km)
-    .times(20)
+    .times(pricePerKm)
     .toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
   const vat = net.times("0.21").toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
   return {

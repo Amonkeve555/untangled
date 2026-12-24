@@ -13,7 +13,7 @@ import {
   searchCustomers,
   type Customer,
 } from "@/domain/customers";
-import { formatMoney, formatWholeMoney } from "@/domain/totals";
+import { beforeVat, formatMoney, formatWholeMoney } from "@/domain/totals";
 import { telHref } from "@/domain/driver-sheet";
 import { inboxHref } from "@/domain/inbox";
 
@@ -27,7 +27,7 @@ export function Customers({ recordId }: { recordId?: string }) {
   const { ready, state } = useDemoRepository();
   const list = useMemo(() => (ready ? customers(state) : []), [ready, state]);
   if (!ready) return <Card role="status">Načítání zákazníků…</Card>;
-  if (!recordId) return <CustomerList list={list} />;
+  if (!recordId) return <CustomerList list={list} state={state} />;
   const customer = findCustomer(list, recordId);
   return customer ? (
     <CustomerDetail customer={customer} state={state} />
@@ -42,7 +42,7 @@ export function Customers({ recordId }: { recordId?: string }) {
   );
 }
 
-function CustomerList({ list }: { list: Customer[] }) {
+function CustomerList({ list, state }: { list: Customer[]; state: DemoState }) {
   const [query, setQuery] = useState("");
   const found = searchCustomers(list, query);
   return (
@@ -128,7 +128,7 @@ function CustomerList({ list }: { list: Customer[] }) {
       </Card>
       {list.length > 0 && (
         <p className="customers-note">
-          Částka je součet potvrzených zakázek bez DPH.
+          Částka je součet potvrzených zakázek{beforeVat(state)}.
         </p>
       )}
     </section>
@@ -181,7 +181,10 @@ function CustomerDetail({
         {[
           ["Zakázky v práci", customer.openOrders],
           ["Nabídky čekají", customer.openOffers],
-          ["Zakázky bez DPH", formatWholeMoney(customer.net)],
+          [
+            `Zakázky${beforeVat(state) || " celkem"}`,
+            formatWholeMoney(customer.net),
+          ],
           ["Naposledy", customer.lastAt ? day(customer.lastAt) : "–"],
         ].map(([label, value]) => (
           <div className="card" key={label}>

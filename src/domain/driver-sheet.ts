@@ -45,12 +45,15 @@ export function telHref(phone: string) {
   return /\d{3,}/.test(compact) ? `tel:${compact}` : null;
 }
 
+/** What the driver loads and hands over; work and transport of the offer are not goods. */
 function orderGoods(state: DemoState, quoteId: string | undefined) {
   const quote = state.quotes.find((quote) => quote.id === quoteId);
   return (quote?.lines ?? []).flatMap((line) => {
     try {
       const product = lineProduct(line, state);
-      return [{ name: product.name, qty: line.qty, unit: product.unit }];
+      return product.service
+        ? []
+        : [{ name: product.name, qty: line.qty, unit: product.unit }];
     } catch {
       return [];
     }

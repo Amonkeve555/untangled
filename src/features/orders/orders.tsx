@@ -25,7 +25,7 @@ import {
   orderNet,
   ordersToInvoice,
 } from "@/domain/billing";
-import { formatMoney } from "@/domain/totals";
+import { beforeVat, formatMoney } from "@/domain/totals";
 import { customersHref } from "@/domain/customers";
 import { BillingCard } from "./billing";
 import { DueDateCard } from "./due-date";
@@ -216,7 +216,7 @@ function OrderList({ state }: { state: DemoState }) {
               }}
             />
             <label className="order-price">
-              Cena bez DPH (Kč), nepovinné
+              Cena{beforeVat(state)} (Kč), nepovinné
               <input
                 inputMode="decimal"
                 maxLength={30}
@@ -303,7 +303,7 @@ function OrderList({ state }: { state: DemoState }) {
                 <th>Zákazník a místo</th>
                 <th>Stav</th>
                 <th>Termín</th>
-                <th>Cena bez DPH</th>
+                <th>Cena{beforeVat(state)}</th>
                 <th>Rozvoz</th>
               </tr>
             </thead>

@@ -31,6 +31,9 @@ export const hasVat = (rate: string) => rate !== "0";
 /** The final price in words: "12 500 Kč s DPH", or only the amount outside VAT. */
 export const formatGross = (value: Decimal.Value, rate: string) =>
   formatMoney(value) + (hasVat(rate) ? " s DPH" : "");
+/** " bez DPH" behind a price before tax; a company outside VAT has no tax to mention. */
+export const beforeVat = (state: Pick<DemoState, "companyProfile">) =>
+  state.companyProfile?.vatPayer === false ? "" : " bez DPH";
 /**
  * The rate a draft keeps or starts with. A company outside VAT has none whatever the draft
  * had before, a payer has the usual one until someone chooses another.

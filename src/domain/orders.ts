@@ -8,7 +8,7 @@ import {
 } from "@/demo/case-adapter";
 import { invoiceLabel, invoiceState, parseOrderPrice } from "./billing";
 import { DUE_SOON_DAYS, dueInfo } from "./next-step";
-import { formatMoney } from "./totals";
+import { beforeVat, formatMoney } from "./totals";
 export const ordersHref = (id?: string) =>
   `/orders${id ? `/${encodeURIComponent(id)}` : ""}`;
 /** Views of the order list beyond the plain states; the dashboard figures link to them. */
@@ -213,7 +213,9 @@ export function applyOrderCommand(
     if (netPrice) order.netPrice = netPrice;
     else delete order.netPrice;
     return log(
-      netPrice ? `Cena ${formatMoney(netPrice)} bez DPH` : "Cena zrušena",
+      netPrice
+        ? `Cena ${formatMoney(netPrice)}${beforeVat(state)}`
+        : "Cena zrušena",
     );
   }
   if (command.kind === "order-invoice") {

@@ -5,7 +5,7 @@ import { counted, plural } from "@/domain/czech";
 import { dashboardFigures } from "@/domain/dashboard";
 import { dayCount, shortDate } from "@/domain/next-step";
 import { orderViewHref } from "@/domain/orders";
-import { formatWholeMoney } from "@/domain/totals";
+import { beforeVat, formatWholeMoney } from "@/domain/totals";
 
 type Sum = { count: number; net: string; unpriced: number };
 /** The amount, or the plain count while none of the records has a price. */
@@ -99,8 +99,8 @@ export function Figures({ state }: { state: DemoState }) {
           </Link>
         ))}
       </div>
-      {state.companyProfile?.vatPayer !== false && (
-        <p className="figures-note">Částky jsou bez DPH.</p>
+      {beforeVat(state) && (
+        <p className="figures-note">Částky jsou{beforeVat(state)}.</p>
       )}
     </>
   );

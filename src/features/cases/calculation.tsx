@@ -210,6 +210,7 @@ export function CaseCalculation(props: CaseViewProps) {
             place={drafts.place ?? quote.place}
             origin={companyDepot(state)}
             pricePerKm={transportLine?.price ?? transport?.price ?? null}
+            taxed={taxed}
             currentKm={transportLine?.qty ?? null}
             disabled={blocked}
             onUse={(km) => run({ kind: "transport", quoteId, km })}

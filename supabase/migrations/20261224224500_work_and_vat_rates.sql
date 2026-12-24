@@ -1,6 +1,6 @@
 -- Work, transport and other services in a company's own price list, the reduced VAT rate and
 -- companies outside VAT. The checks only accept more than before: no row is changed, moved or
--- removed, and application 0.22.0 already reads everything the next version writes.
+-- removed, and application 0.22.1 already reads everything the next version writes.
 
 -- Approved revisions seal the rate they were approved with; 0 is a company outside VAT.
 alter table public.bh_quote_revisions drop constraint bh_quote_revisions_tax_rate_check;
@@ -14,12 +14,11 @@ alter table public.bh_quote_revision_lines add constraint bh_quote_revision_line
 
 -- Own items were stocked goods only. A service has no stock (the table check says so already)
 -- and an item never changes from one to the other, because stock and purchases depend on it.
-do $$ declare definition text; original text;
+do $$ declare definition text;
  goods text:='x.unit not in (''ks'',''m'',''m²'',''m³'',''bal'',''kg'') or x.service or x.stock_slot is null or x.stock_name is distinct from x.name)';
  marker text:=' then raise check_violation using message=''Invalid catalog change''; end if;';
 begin
  select pg_get_functiondef('business_hub_private.write_supply_records(integer,jsonb,text)'::regprocedure) into definition;
- original:=definition;
  -- The rule stands in two checks: for added items and for the whole catalog.
  if length(definition)-length(replace(definition,goods,''))<>2*length(goods)
   or length(definition)-length(replace(definition,marker,''))<>length(marker)

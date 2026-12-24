@@ -52,7 +52,7 @@ async function proposeWithAi(page: Page, ai: Locator) {
   });
   await page.reload();
   await ai.getByRole("button", { name: "Navrhnout položky" }).click();
-  await expect(ai).toContainText("Ve skladu není: Impregnace.");
+  await expect(ai).toContainText("V ceníku není: Impregnace.");
   await expect(ai).toContainText("Jaká tloušťka?");
   await expect(page.locator("#view")).toContainText("Kalkulace je prázdná.");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
@@ -102,7 +102,9 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
   const firstSteps = page.locator(".first-steps");
   await expect(firstSteps).toContainText("Hotovo 0 z 4");
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await firstSteps.getByRole("link", { name: "Přidejte zboží a ceny" }).click();
+  await firstSteps
+    .getByRole("link", { name: "Přidejte zboží, práci a ceny" })
+    .click();
   await expect(page).toHaveURL(/\/inventory$/);
   await page.getByRole("button", { name: "+ Přidat zboží" }).click();
   await page.getByLabel("Název zboží").fill("Prkno modřín");

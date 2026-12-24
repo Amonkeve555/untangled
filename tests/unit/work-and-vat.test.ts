@@ -237,7 +237,7 @@ test("one calculation has one VAT rate, sealed with its version", () => {
   assert.ok(printed(state).includes("DPH 12 %"));
   assert.match(
     offerMessage(offerContent(state, "N-1001", "")),
-    /27 302,24 Kč včetně DPH/,
+    /27\s302,24\sKč včetně DPH/,
   );
   state = run(state, { kind: "revise" });
   assert.equal(
@@ -266,7 +266,7 @@ test("a company outside VAT has one final price and says so", () => {
     assert.equal(line, "Dodavatel není plátcem DPH.");
   const content = offerContent(outside, "N-1001", "");
   for (const text of [offerMessage(content), reminderMessage(content, now)]) {
-    assert.match(text, /24 377 Kč/);
+    assert.match(text, /24\s377\sKč/);
     assert.doesNotMatch(text, /DPH/);
   }
   assert.ok(

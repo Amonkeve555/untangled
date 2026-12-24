@@ -6,7 +6,13 @@ import type { DemoState } from "@/demo/schema";
 import { invoiceLabel, invoiceState, orderNet } from "@/domain/billing";
 import { pragueDate } from "@/domain/dates";
 import { orderSignature, type OrderCommand } from "@/domain/orders";
-import { caseTotals, formatMoney, hasVat, vatRate } from "@/domain/totals";
+import {
+  beforeVat,
+  caseTotals,
+  formatMoney,
+  hasVat,
+  vatRate,
+} from "@/domain/totals";
 
 type Change =
   | { kind: "order-price"; netPrice: string }
@@ -89,7 +95,7 @@ export function BillingCard({
             ? "Cena není zadaná."
             : quote && !hasVat(vatRate(quote))
               ? formatMoney(net)
-              : `${formatMoney(net)} bez DPH${quote ? ` · ${formatMoney(caseTotals(quote).gross)} s DPH` : ""}`}
+              : `${formatMoney(net)}${beforeVat(state)}${quote ? ` · ${formatMoney(caseTotals(quote).gross)} s DPH` : ""}`}
         </p>
       )}
       {!order.quoteId && status !== "invoiced" && (
@@ -103,7 +109,7 @@ export function BillingCard({
               );
           }}
         >
-          <label htmlFor={`${id}-price`}>Cena bez DPH (Kč)</label>
+          <label htmlFor={`${id}-price`}>Cena{beforeVat(state)} (Kč)</label>
           <input
             id={`${id}-price`}
             inputMode="decimal"

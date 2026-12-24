@@ -1,9 +1,14 @@
 "use client";
+import Link from "next/link";
 import { Button, Card } from "@/components/ui";
-import { formatMoney } from "@/domain/dashboard";
+import { useOwnCompany } from "@/demo/repository";
+import type { DemoState } from "@/demo/schema";
+import { transportProduct } from "@/domain/cases";
 import { deliveryTotals, parseDistance } from "@/domain/deliveries";
+import { beforeVat, formatMoney } from "@/domain/totals";
 import { MapyRoute } from "./mapy-route";
 export function DistanceForm({
+  state,
   km,
   draft,
   busy,
@@ -17,6 +22,7 @@ export function DistanceForm({
   onReorder,
   reorderLocked,
 }: {
+  state: DemoState;
   km: number;
   draft: string | null;
   busy: boolean;
@@ -39,7 +45,9 @@ export function DistanceForm({
   } catch {
     invalid = true;
   }
-  const totals = deliveryTotals(preview),
+  const ownCompany = useOwnCompany(),
+    perKm = ownCompany ? transportProduct(state)?.price : undefined,
+    totals = deliveryTotals(preview, perKm),
     dirty = draft !== null;
   return (
     <Card className="delivery-distance">
@@ -85,31 +93,52 @@ export function DistanceForm({
           )}
         </div>
       </form>
-      <small className="delivery-muted">
-        {dirty
-          ? invalid
-            ? "Cena podle uložené vzdálenosti"
-            : "Náhled ceny · vzdálenost není uložená"
-          : "Cena podle uložené vzdálenosti"}
-      </small>
-      <dl className="delivery-values">
-        <div>
-          <dt>Bez DPH</dt>
-          <dd>{formatMoney(totals.net)}</dd>
-        </div>
-        <div>
-          <dt>DPH 21 %</dt>
-          <dd>{formatMoney(totals.vat)}</dd>
-        </div>
-        <div className="delivery-gross">
-          <dt>Celkem s DPH</dt>
-          <dd>{formatMoney(totals.gross)}</dd>
-        </div>
-      </dl>
-      <p className="delivery-muted">
-        Ukázková sazba 20 Kč/km a DPH 21 %. Cena této trasy je samostatný odhad
-        a nepropisuje se do schválených kalkulací.
-      </p>
+      {ownCompany && perKm === undefined ? (
+        <p className="delivery-muted">
+          Cenu trasy uvidíte, až bude v ceníku doprava za kilometr.{" "}
+          <Link href="/inventory#sluzby">Přidat ji do ceníku ↗</Link>
+        </p>
+      ) : (
+        <>
+          <small className="delivery-muted">
+            {dirty
+              ? invalid
+                ? "Cena podle uložené vzdálenosti"
+                : "Náhled ceny · vzdálenost není uložená"
+              : "Cena podle uložené vzdálenosti"}
+          </small>
+          <dl className="delivery-values">
+            {ownCompany ? (
+              <div className="delivery-gross">
+                <dt>Doprava{beforeVat(state)}</dt>
+                <dd>{formatMoney(totals.net)}</dd>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <dt>Bez DPH</dt>
+                  <dd>{formatMoney(totals.net)}</dd>
+                </div>
+                <div>
+                  <dt>DPH 21 %</dt>
+                  <dd>{formatMoney(totals.vat)}</dd>
+                </div>
+                <div className="delivery-gross">
+                  <dt>Celkem s DPH</dt>
+                  <dd>{formatMoney(totals.gross)}</dd>
+                </div>
+              </>
+            )}
+          </dl>
+          <p className="delivery-muted">
+            {ownCompany
+              ? `Podle vašeho ceníku, ${formatMoney(perKm!)} za kilometr.`
+              : "Ukázková sazba 20 Kč/km a DPH 21 %."}{" "}
+            Cena této trasy je samostatný odhad a nepropisuje se do schválených
+            kalkulací.
+          </p>
+        </>
+      )}
       <MapyRoute
         places={places}
         origin={origin}
