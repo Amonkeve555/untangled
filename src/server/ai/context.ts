@@ -6,6 +6,7 @@ import {
   operationsSummary,
 } from "@/domain/dashboard";
 import { pragueDate } from "@/domain/delivery-runs";
+import { isAnswered } from "@/domain/mail-flags";
 
 /** Upper bound for the serialized company context sent to the provider. */
 export const MAX_CONTEXT_CHARS = 24_000;
@@ -105,7 +106,7 @@ export function workspaceContext(state: DemoState, today = pragueDate()) {
       from: clip(mail.from, 120),
       subject: clip(mail.subject, 160),
       body: clip(mail.body, 400),
-      answered: !!mail.sent,
+      answered: isAnswered(mail),
     })),
     deliveryStops: state.routeOrderIds?.length ?? state.route.length,
     deliveryKm: state.km,

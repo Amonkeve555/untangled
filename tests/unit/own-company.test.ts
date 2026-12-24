@@ -23,6 +23,7 @@ import {
   settingsSnapshotHash,
 } from "../../src/domain/settings";
 import { receiptNotice } from "../../src/domain/stock";
+import { workspaceContext } from "../../src/server/ai/context";
 import {
   fromBusinessRecords,
   toBusinessRecords,
@@ -152,10 +153,12 @@ test("real mail is answered only by really sending the reply", () => {
   const approved = { ...state.mails.at(-1)!, sent: true };
   assert.equal(isAnswered(approved), false);
   assert.equal(needsAttention(approved), true);
+  const waiting = { ...state, mails: [approved] };
+  assert.equal(attentionMails(waiting).length, 1, "the dashboard lists it");
   assert.equal(
-    attentionMails({ ...state, mails: [approved] }).length,
-    1,
-    "the dashboard lists it",
+    JSON.parse(workspaceContext(waiting)).mails[0].answered,
+    false,
+    "the AI is told the same",
   );
 
   const sent = markReplySent(
