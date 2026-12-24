@@ -47,6 +47,9 @@ export function Settings() {
                 : "Fiktivní obchodní data se ukládají do vašeho pracovního prostoru po přihlášení."
               : "Fiktivní data zůstávají v tomto prohlížeči. Pro přehled prototypu není potřeba připojovat žádné služby."}
           </p>
+          <Link className="button" href="/settings/company">
+            Údaje firmy ↗
+          </Link>
           <Link className="button" href="/welcome">
             Úvodní stránka a účet ↗
           </Link>

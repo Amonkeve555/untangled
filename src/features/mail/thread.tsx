@@ -3,6 +3,7 @@ import { useState } from "react";
 import type { DemoState } from "@/demo/schema";
 import { senderParts } from "@/domain/mail-flags";
 import { splitQuoted } from "@/domain/mail-thread";
+import type { SentOffer } from "@/domain/offer";
 
 type Mail = DemoState["mails"][number];
 
@@ -49,7 +50,10 @@ export function MailBody({ body }: { body: string }) {
 
 type Entry =
   | { kind: "mail"; mail: Mail; at: string | null }
-  | { kind: "reply"; mail: Mail; at: string | null };
+  | { kind: "reply"; mail: Mail; at: string | null }
+  | { kind: "offer"; offer: SentOffer };
+const entryTime = (entry: Entry) =>
+  Date.parse((entry.kind === "offer" ? entry.offer.at : entry.at) ?? "") || 0;
 
 /** The rest of the conversation, each message in its own clearly separated card. */
 export function ThreadEntries({
@@ -57,12 +61,33 @@ export function ThreadEntries({
   onOpen,
 }: {
   entries: Entry[];
-  onOpen(mailId: string): void;
+  /** Without it messages have no link to open them on their own. */
+  onOpen?: (mailId: string) => void;
 }) {
   if (!entries.length) return null;
   return (
     <ol className="mail-thread">
       {entries.map((entry) => {
+        if (entry.kind === "offer")
+          return (
+            <li key={entry.offer.id} className="mail-thread-item reply">
+              <details>
+                <summary>
+                  <strong>{entry.offer.title}</strong>
+                  <span>{when(entry.offer.at)}</span>
+                  <small>{entry.offer.body.slice(0, 90)}</small>
+                </summary>
+                <p className="mail-body">
+                  {entry.offer.body || "Text e-mailu není uložený."}
+                </p>
+                {entry.offer.file && (
+                  <p className="mail-thread-files">
+                    Příloha: {entry.offer.file}
+                  </p>
+                )}
+              </details>
+            </li>
+          );
         const sender = senderParts(entry.mail.from);
         return entry.kind === "reply" ? (
           <li key={`${entry.mail.id}-reply`} className="mail-thread-item reply">
@@ -92,13 +117,15 @@ export function ThreadEntries({
                 <small>{splitQuoted(entry.mail.body).text.slice(0, 90)}</small>
               </summary>
               <MailBody body={entry.mail.body} />
-              <button
-                type="button"
-                className="mail-quote-toggle"
-                onClick={() => onOpen(entry.mail.id)}
-              >
-                Otevřít tuto zprávu
-              </button>
+              {onOpen && (
+                <button
+                  type="button"
+                  className="mail-quote-toggle"
+                  onClick={() => onOpen(entry.mail.id)}
+                >
+                  Otevřít tuto zprávu
+                </button>
+              )}
             </details>
           </li>
         );
@@ -107,9 +134,13 @@ export function ThreadEntries({
   );
 }
 
-/** Messages and sent replies of a conversation in time order, split around the open one. */
-export function threadTimeline(thread: Mail[], openId: string) {
-  const entries: Entry[] = [];
+/** Messages, sent replies and offers of a conversation in time order, split around the open one. */
+export function threadTimeline(
+  thread: Mail[],
+  openId: string,
+  offers: SentOffer[] = [],
+) {
+  const entries: Entry[] = offers.map((offer) => ({ kind: "offer", offer }));
   for (const mail of thread) {
     const received = (mail as { receivedAt?: unknown }).receivedAt;
     entries.push({
@@ -121,9 +152,7 @@ export function threadTimeline(thread: Mail[], openId: string) {
     if (mail.sent && typeof sentAt === "string" && mail.draft.trim())
       entries.push({ kind: "reply", mail, at: sentAt });
   }
-  entries.sort(
-    (a, b) => (Date.parse(a.at ?? "") || 0) - (Date.parse(b.at ?? "") || 0),
-  );
+  entries.sort((a, b) => entryTime(a) - entryTime(b));
   const index = entries.findIndex(
     (entry) => entry.kind === "mail" && entry.mail.id === openId,
   );

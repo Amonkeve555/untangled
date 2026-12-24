@@ -27,6 +27,7 @@ import {
 } from "@/features/mail/thread";
 import { mailThread, splitQuoted, threadSizes } from "@/domain/mail-thread";
 import { replyEnvelope } from "@/domain/mail-sync";
+import { sentOffers } from "@/domain/offer";
 import {
   isAnswered,
   isInquiry,
@@ -274,8 +275,9 @@ export function Inbox() {
   const live = real && !!replyEnvelope(repository.state, selected.id);
   const liveSent = real && isAnswered(selected);
   const sender = senderParts(selected?.from ?? "");
+  const thread = selected ? mailThread(repository.state, selected.id) : [];
   const timeline = selected
-    ? threadTimeline(mailThread(repository.state, selected.id), selected.id)
+    ? threadTimeline(thread, selected.id, sentOffers(repository.state, thread))
     : { before: [], after: [] };
   const threadSize = threadSizes(repository.state);
   const receivedAt = (selected as { receivedAt?: unknown } | undefined)

@@ -839,3 +839,26 @@
     transition: none;
   }
 }
+/* Company details printed on offers. */
+.company-form fieldset {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.company-form .company-note {
+  grid-column: 1/-1;
+}
+.company-form textarea {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.company-form .company-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .company-form fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

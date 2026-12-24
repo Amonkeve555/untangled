@@ -26,6 +26,8 @@ import {
 } from "@/server/demo/command-handler";
 import { MailSetupError, normalizeMailHost } from "./host";
 import { friendlyImapError, type MailReader } from "./imap";
+import { recordSentOffer, sendOffer } from "./offer";
+import { beginResult, credentialList } from "./records";
 import { openMailSecret, sealMailSecret } from "./secret";
 import {
   classifySmtpError,
@@ -87,25 +89,6 @@ export type MailDependencies = {
   key: Buffer | null;
 };
 
-const credentialList = z.array(
-  z.object({
-    mailboxId: z.string(),
-    imapHost: z.string(),
-    imapPort: z.number(),
-    smtpHost: z.string().nullable().optional(),
-    smtpPort: z
-      .union([z.literal(465), z.literal(587)])
-      .nullable()
-      .optional(),
-    username: z.string(),
-    secret: z.string(),
-  }),
-);
-const beginResult = z.object({
-  status: z.enum(["new", "sending", "sent", "failed", "uncertain", "limit"]),
-  id: z.number().optional(),
-  sameContent: z.boolean().optional(),
-});
 export const sendList = z.array(
   z.object({
     mailId: z.string(),
@@ -550,6 +533,31 @@ export async function handleMailCommand(
       return command.outcome === "sent"
         ? markReplySent(state, mail.id, mail.draft, new Date().toISOString())
         : state;
+    }
+    if (command.kind === "mail-offer") {
+      if (snapshot.role !== "owner" && snapshot.role !== "operator")
+        throw new Error("Pro odesílání nemáte oprávnění.");
+      const result = await sendOffer(deps, {
+        key,
+        scope,
+        state,
+        command,
+        workspaceName: snapshot.workspaceName ?? "",
+      });
+      report = result.report;
+      return result.state;
+    }
+    if (command.kind === "mail-offer-resolve") {
+      if (snapshot.role !== "owner")
+        throw new Error("Výsledek odeslání potvrzuje vlastník firmy.");
+      const next = await recordSentOffer(deps, {
+        scope,
+        state,
+        command,
+        workspaceName: snapshot.workspaceName ?? "",
+      });
+      report = { resolved: command.outcome };
+      return next;
     }
     if (command.kind === "mail-notice-resolve") {
       if (snapshot.role !== "owner")

@@ -89,6 +89,40 @@ const line = z
       message: "Položka nabídky musí odkazovat na jedno zboží.",
     },
   );
+/**
+ * Details of the company printed on offers. Checked loosely so a load never fails;
+ * the form validates the format (`src/domain/company.ts`).
+ */
+export const companyProfileSchema = z
+  .object({
+    name: z.string().max(200).optional(),
+    address: z.string().max(300).optional(),
+    ico: z.string().max(20).optional(),
+    dic: z.string().max(20).optional(),
+    phone: z.string().max(40).optional(),
+    email: z.string().max(320).optional(),
+    web: z.string().max(200).optional(),
+    /** Days an offer stays valid. */
+    offerDays: z.number().int().min(1).max(365).optional(),
+    /** Text under the prices, e.g. delivery time and payment terms. */
+    offerNote: z.string().max(2000).optional(),
+  })
+  .passthrough();
+/** One version of an offer that left for the customer, as it was sent. */
+export const offerRecordSchema = z
+  .object({
+    version: z.number().int().positive(),
+    at: z.string().max(40),
+    /** "mail": sent from the application, "manual": the person sent it another way. */
+    via: z.string().max(20),
+    to: z.string().max(320).optional(),
+    body: z.string().max(20000).optional(),
+    file: z.string().max(150).optional(),
+    validUntil: z.string().max(10).optional(),
+    /** The company details printed on that document. */
+    supplier: companyProfileSchema.optional(),
+  })
+  .passthrough();
 const quote = z
   .object({
     id: z.string(),
@@ -107,6 +141,8 @@ const quote = z
     purchaseCreated: z.boolean().optional(),
     version: z.number().int().positive().optional(),
     lineSequence: z.number().int().positive().optional(),
+    /** Offers that left for the customer; stored with the quotation's extra fields. */
+    offers: z.array(offerRecordSchema).max(200).optional(),
     approvedRevisions: z
       .array(
         z.object({
@@ -321,6 +357,7 @@ export const demoSchema = z
     deliveryRuns: z.array(deliveryRunSchema).max(300).optional(),
     manualStops: z.array(manualStopSchema).max(1000).optional(),
     vehicles: z.array(vehicleSchema).max(50).optional(),
+    companyProfile: companyProfileSchema.optional(),
     /** Company yard where delivery routes start and end by default. */
     deliveryDepot: z.string().trim().max(200).optional(),
     deliveryProofs: z.record(stopId, deliveryProofSchema).optional(),

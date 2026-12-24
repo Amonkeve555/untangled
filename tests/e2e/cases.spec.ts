@@ -186,8 +186,10 @@ test("full case workflow, documents and pipeline share one saved state", async (
   ).toBeVisible();
   expect(await page.locator(".case-content img").count()).toBe(0);
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Stáhnout HTML nabídku" }).click();
-  expect((await download).suggestedFilename()).toBe("N-1001-demo.html");
+  await page.getByRole("button", { name: "Stáhnout nabídku v PDF" }).click();
+  expect((await download).suggestedFilename()).toBe(
+    "Nabidka-N-1001-ukazka.pdf",
+  );
   await page.reload();
   await expect(
     page.getByText("<img src=x onerror=alert(1)>.pdf", { exact: true }),

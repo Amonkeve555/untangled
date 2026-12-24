@@ -108,6 +108,27 @@ export const mailCommandSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({
+      kind: z.literal("mail-offer"),
+      quoteId: z.string().regex(/^[A-Za-z0-9_-]{1,120}$/),
+      version: z.number().int().positive(),
+      // Exactly what the person reviewed; the server derives the rest again.
+      to: z.email().max(320),
+      subject: z.string().max(400),
+      body: z.string().trim().min(1).max(20000),
+      /** Fingerprint of the reviewed document (`offerFingerprint`). */
+      content: z.string().regex(/^[0-9a-f]{64}$/),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal("mail-offer-resolve"),
+      quoteId: z.string().regex(/^[A-Za-z0-9_-]{1,120}$/),
+      version: z.number().int().positive(),
+      outcome: z.enum(["sent", "failed"]),
+    })
+    .strict(),
+  z
+    .object({
       kind: z.literal("mail-notice"),
       runId: z.string().regex(/^run-[a-zA-Z0-9_-]{1,100}$/),
       stopId: z.string().regex(/^[A-Za-z0-9_-]{1,160}$/),

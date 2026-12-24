@@ -19,6 +19,7 @@ export type DemoCommandSnapshot = {
   tenantId: string;
   selectionVersion?: number;
   role?: "owner" | "operator" | "viewer";
+  workspaceName?: string;
   revision: number;
   state: DemoState;
 };

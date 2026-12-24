@@ -7,7 +7,7 @@ import {
   demoSchema,
   type DemoState,
 } from "../../src/demo/schema";
-import { applyCaseCommand, quoteDocument } from "../../src/domain/cases";
+import { applyCaseCommand } from "../../src/domain/cases";
 import { applyCatalogCommand } from "../../src/domain/catalog";
 import { attentionMails } from "../../src/domain/dashboard";
 import {
@@ -209,21 +209,4 @@ test("a receipt says whether the stock changed", () => {
     /nezměnila/,
     "another unit is not added",
   );
-});
-
-test("an own company's offer carries no demo mark", () => {
-  const stocked = addGoods(withMail(createEmptyState()), "Prkno");
-  const quoted = applyCaseCommand(
-    demoSchema.parse(ensureDemoQuote(stocked, mailId).state),
-    {
-      kind: "add-line",
-      quoteId: "N-1001",
-      productId: stocked.products![0].id,
-    },
-  );
-  assert.doesNotMatch(
-    quoteDocument(quoted.quotes[0], quoted, false),
-    /demo|ukázka|nezávazná/i,
-  );
-  assert.match(quoteDocument(quoted.quotes[0], quoted), /DEMO/);
 });

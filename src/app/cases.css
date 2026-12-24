@@ -716,3 +716,30 @@
 .case-transport-result p {
   margin: 0 0 8px;
 }
+/* Offer of a real inquiry: approve, send, note the answer. */
+.offer-panel {
+  margin-top: 18px;
+}
+.offer-panel > p {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.offer-panel > .offer-missing,
+.offer-send-dialog .offer-missing {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid #eddeba;
+  border-radius: 10px;
+  background: #fff7e2;
+  color: #675016;
+  font-size: 12px;
+}
+.offer-send-dialog .offer-send-text {
+  margin: 4px 0 6px;
+  font-weight: 600;
+}
+.offer-send-dialog textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 0 12px;
+}

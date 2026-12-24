@@ -27,6 +27,7 @@ import {
 } from "@/domain/cases";
 import { formatMoney } from "@/domain/dashboard";
 import { inboxHref } from "@/domain/inbox";
+import { offerStatus } from "@/domain/offer";
 
 const sections = [
   ["overview", "Přehled"],
@@ -71,7 +72,7 @@ export function CaseWorkspace({ quoteId }: { quoteId?: string }) {
         {repository.state.quotes.map((quote) => (
           <Card key={quote.id}>
             <small>
-              {quote.id} / {quote.state}
+              {quote.id} / {offerStatus(quote)}
             </small>
             <h3>{quote.customer}</h3>
             <p>{quote.subject}</p>
@@ -189,9 +190,13 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
         return;
       }
     }
+    if (command.kind === "customer" && !value.trim()) {
+      setErrors((previous) => ({ ...previous, [key]: "Vyplňte zákazníka." }));
+      return;
+    }
     if (
       repository.cloud &&
-      ["reply", "notes", "place"].includes(command.kind)
+      ["reply", "notes", "place", "customer"].includes(command.kind)
     ) {
       const typing = waiting.current[key];
       if (typing) {
@@ -248,15 +253,11 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
           onClick={() =>
             action(
               "approve-quote",
-              ownCompany
-                ? "Nabídka schválena. Zákazníkovi ji pošlete sami, aplikace ji zatím neposílá."
-                : "Nabídka schválena. Odeslání pouze simulováno.",
+              "Nabídka schválena. Odeslání pouze simulováno.",
             )
           }
         >
-          {ownCompany
-            ? "Schválit nabídku"
-            : "Schválit a odeslat nabídku (demo)"}
+          Schválit a odeslat nabídku (demo)
         </Button>
       )}
       {quote.state === "Nabídka odeslána" && (
@@ -266,7 +267,7 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
             disabled={blocked}
             data-action="qconfirm"
             onClick={() =>
-              action("confirm", label("Potvrzená zakázka vytvořena (demo)."))
+              action("confirm", "Potvrzená zakázka vytvořena (demo).")
             }
           >
             Zákazník potvrdil – vytvořit zakázku
@@ -341,7 +342,7 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
           <span
             className={`case-status ${order?.status === "Dokončeno" ? "done" : ""}`}
           >
-            {order?.status ?? quote.state}
+            {order?.status ?? offerStatus(quote)}
           </span>
         </div>
         <div className="case-progress">

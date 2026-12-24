@@ -17,9 +17,9 @@ import {
   applyCaseCommand,
   caseShortages,
   caseTotals,
-  quoteDocument,
 } from "../../src/domain/cases";
 import { ensureDemoQuote } from "../../src/domain/inbox";
+import { offerContent } from "../../src/domain/offer";
 import {
   inventoryItems,
   applyInventoryCommand,
@@ -693,7 +693,10 @@ test("added goods work in quote calculations and stay fixed once quotes use them
     // 30 needed, 25.5 in stock: shortage 4.5; the line totals 30 × 150.
     assert.equal(caseShortages(state, quote).at(-1), "4.5");
     assert.equal(caseTotals(quote).lineNet.at(-1), "4500.00");
-    assert.match(quoteDocument(quote, state), /Hranol smrk 100 × 100/);
+    assert.equal(
+      offerContent(state, quoteId, "").lines.at(-1)!.name,
+      "Hranol smrk 100 × 100",
+    );
     // Switching a fixture line to the added good and back keeps one reference.
     const first = quote.lines[0];
     let swapped = applyCaseCommand(state, {

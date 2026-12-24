@@ -1,6 +1,7 @@
 import { orderIsPlanned } from "@/demo/case-adapter";
 import type { DemoQuote, DemoState } from "@/demo/schema";
 import { runOfStop } from "./delivery-runs";
+import { isRealOffer, offerSent } from "./offer";
 
 /** A sent quotation without an answer turns into a reminder after this many days. */
 export const QUOTE_REMINDER_DAYS = 5;
@@ -36,9 +37,10 @@ export const shortDate = (date: string) =>
     timeZone: "UTC",
   });
 
-/** Days since the current revision of a sent quotation was approved. */
+/** Days since the customer got the current offer; approving a sample stands for sending it. */
 export function quoteAge(quote: DemoQuote, today: string) {
   if (quote.state !== "Nabídka odeslána") return null;
+  if (isRealOffer(quote)) return daysSince(offerSent(quote)?.at, today);
   const revision = quote.approvedRevisions?.find(
     (item) => item.version === (quote.version ?? 1),
   );
@@ -99,6 +101,9 @@ export function nextStep(
   if (!order) {
     if (quote?.state !== "Nabídka odeslána")
       return step(6, "Dokončit kalkulaci", "calculation");
+    // Approved prices do not help a customer who has not seen them yet.
+    if (isRealOffer(quote) && !offerSent(quote))
+      return step(5, "Odeslat nabídku", "calculation");
     return (quoteAge(quote, today) ?? 0) >= QUOTE_REMINDER_DAYS
       ? step(5, "Připomenout nabídku", "calculation")
       : step(11, "Čeká na potvrzení zákazníka", "calculation", true);
