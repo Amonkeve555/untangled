@@ -13,6 +13,8 @@ import {
 } from "@/demo/case-adapter";
 import { parseCaseNumber } from "./cases";
 
+export { pragueDate, shiftDate } from "./dates";
+
 export type DeliveryRun = NonNullable<DemoState["deliveryRuns"]>[number];
 export type ManualStop = NonNullable<DemoState["manualStops"]>[number];
 export type Vehicle = NonNullable<DemoState["vehicles"]>[number];
@@ -93,20 +95,6 @@ export const manualStopKinds = {
   other: "Jiná zastávka",
 } as const;
 
-/** Calendar date in Prague, YYYY-MM-DD. */
-export function pragueDate(now = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Prague",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-}
-export function shiftDate(date: string, days: number) {
-  const value = new Date(`${date}T12:00:00Z`);
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-}
 export function formatRunDate(date: string) {
   return new Date(`${date}T12:00:00Z`).toLocaleDateString("cs-CZ", {
     weekday: "long",

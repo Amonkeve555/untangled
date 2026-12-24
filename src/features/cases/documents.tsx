@@ -2,7 +2,10 @@
 import type { CaseViewProps } from "./types";
 import { Button, Card } from "@/components/ui";
 import { formatMoney } from "@/domain/dashboard";
-import { caseTotals, quoteDocument } from "@/domain/cases";
+import { useDemoRepository } from "@/demo/repository";
+import { caseTotals } from "@/domain/cases";
+import { offerContent } from "@/domain/offer";
+import { downloadOffer } from "./offer-file";
 export function CaseDocuments({
   quoteId,
   quote,
@@ -12,9 +15,10 @@ export function CaseDocuments({
   documentName,
   setDocumentName,
   run,
-  ownCompany,
+  report,
   label,
 }: CaseViewProps) {
+  const { workspaceName } = useDemoRepository();
   return (
     <Card>
       <h3>Dokumenty a přílohy</h3>
@@ -28,20 +32,17 @@ export function CaseDocuments({
         <Button
           data-action="caseDownload"
           disabled={blocked}
-          onClick={() => {
-            const url = URL.createObjectURL(
-              new Blob([quoteDocument(quote, state, !ownCompany)], {
-                type: "text/html;charset=utf-8",
+          onClick={() =>
+            void downloadOffer(
+              offerContent(state, quoteId, workspaceName ?? "Dřevo Smutný"),
+            ).catch(() =>
+              report({
+                error: "Nabídku se nepodařilo připravit. Zkuste to znovu.",
               }),
-            );
-            const link = document.createElement("a");
-            link.href = url;
-            link.download = `${quote.id}${ownCompany ? "" : "-demo"}.html`;
-            link.click();
-            setTimeout(() => URL.revokeObjectURL(url), 1000);
-          }}
+            )
+          }
         >
-          Stáhnout HTML nabídku
+          Stáhnout nabídku v PDF
         </Button>
       </div>
       {quote.docs?.map((name) => (
@@ -78,8 +79,8 @@ export function CaseDocuments({
         </Button>
       </form>
       <p className="case-muted">
-        Ukládají se pouze názvy příloh. HTML nabídka se vytvoří lokálně z
-        uložených dat, bez nákupních cen, marže a interních poznámek.
+        Ukládají se pouze názvy příloh. V nabídce nejsou nákupní ceny, marže ani
+        interní poznámky.
       </p>
       {!!quote.approvedRevisions?.length && (
         <div className="case-revisions">

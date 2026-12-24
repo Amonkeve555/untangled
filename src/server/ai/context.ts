@@ -7,6 +7,7 @@ import {
 } from "@/domain/dashboard";
 import { pragueDate } from "@/domain/delivery-runs";
 import { isAnswered } from "@/domain/mail-flags";
+import { offerStatus } from "@/domain/offer";
 
 /** Upper bound for the serialized company context sent to the provider. */
 export const MAX_CONTEXT_CHARS = 24_000;
@@ -71,7 +72,7 @@ export function workspaceContext(state: DemoState, today = pragueDate()) {
       customer: clip(quote.customer, 120),
       subject: clip(quote.subject, 160),
       place: clip(quote.place, 160),
-      state: quote.state,
+      state: offerStatus(quote),
       lines: quote.lines.slice(0, 20).map(lineLabel),
     })),
     orders: state.orders.slice(-60).map((order) => ({

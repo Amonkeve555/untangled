@@ -7,10 +7,12 @@ import {
   caseShortages,
   caseTotals,
   parseCaseNumber,
-  quoteDocument,
   type CaseCommand,
 } from "../../src/domain/cases";
 import { caseRecord } from "../../src/demo/case-adapter";
+import { offerContent } from "../../src/domain/offer";
+import { offerPdf } from "../../src/domain/offer-pdf";
+import { pdfPages } from "../helpers/pdf-text";
 import {
   dashboardSummary,
   formatMoney,
@@ -64,6 +66,8 @@ test("quote baseline and fractional line rounding use exact decimal sums and one
     formatMoney("900719925474099.19"),
     "900\u00a0719\u00a0925\u00a0474\u00a0099,19 Kč",
   );
+  assert.equal(formatMoney("24538.8"), "24\u00a0538,80 Kč");
+  assert.equal(formatMoney("24538"), "24\u00a0538 Kč");
 });
 test("repeated product shortages allocate stock sequentially without losing fractional quantities", () => {
   const state = seed(),
@@ -243,7 +247,7 @@ test("purchasing, manual readiness and delivery preserve the complete fictional 
   assert.equal(dashboardSummary(state).pending, 2);
   assert.equal(dashboardSummary(state).active, 5);
 });
-test("communication invalidates approval; document export escapes text and excludes internal details", () => {
+test("communication invalidates approval; the printed offer excludes internal details", () => {
   let state = run(seed(), { kind: "approve-reply" });
   state = applyCaseCommand(
     state,
@@ -253,13 +257,14 @@ test("communication invalidates approval; document export escapes text and exclu
   assert.equal(state.mails[0].sent, false);
   state.quotes[0].notes = "SECRET INTERNAL NOTE";
   state.quotes[0].customer = '<script>alert("x")</script>';
-  const html = quoteDocument(state.quotes[0]);
-  assert.ok(!html.includes("<script>"));
-  assert.ok(html.includes("&lt;script&gt;"));
-  assert.ok(!html.includes("SECRET INTERNAL NOTE"));
-  assert.ok(!html.includes("Nákup"));
-  assert.ok(!html.includes("Marže"));
-  assert.ok(html.includes("25555.20"));
+  const document = pdfPages(offerPdf(offerContent(state, "N-1001", "Firma")))
+    .flat()
+    .join("\n");
+  assert.ok(document.includes('<script>alert("x")</script>'), "plain text");
+  assert.ok(!document.includes("SECRET INTERNAL NOTE"));
+  assert.ok(!document.includes("Nákup"));
+  assert.ok(!document.includes("Marže"));
+  assert.ok(document.includes("25 555,20 Kč"));
 });
 test("case command endpoint rejects anonymous, foreign-origin, invalid and stale mutations and rechecks CAS", async () => {
   let state = seed(),

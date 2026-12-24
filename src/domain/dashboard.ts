@@ -9,6 +9,7 @@ import {
 } from "./mail-flags";
 import Decimal from "decimal.js";
 import { caseTotals } from "./cases";
+export { formatMoney } from "./totals";
 import { caseHref, normalizeCaseState, orderHref } from "@/demo/case-adapter";
 import { inboxHref } from "./inbox";
 import {
@@ -51,17 +52,6 @@ export interface PipelineRow {
   meta: string;
   /** The order behind this row, when one exists. */
   orderId?: string;
-}
-export function formatMoney(value: Decimal.Value) {
-  const [whole, fraction] = new Decimal(value)
-    .toFixed(2, Decimal.ROUND_HALF_UP)
-    .split(".");
-  const decimals = fraction.replace(/0+$/, "");
-  return (
-    whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") +
-    (decimals ? "," + decimals : "") +
-    " Kč"
-  );
 }
 export const quoteNet = (quote: DemoQuote) =>
   new Decimal(caseTotals(quote).net).toString();
@@ -150,10 +140,21 @@ function normalizedRows(state: DemoState): PipelineRow[] {
   });
   return rows;
 }
+/** Unhandled messages; an offer handed over another way answers its inquiry too. */
+function waitingMails(state: DemoState) {
+  const offered = new Set(
+    state.quotes.flatMap((quote) =>
+      quote.offers?.length ? [quote.mailId] : [],
+    ),
+  );
+  return state.mails.filter(
+    (mail) => needsAttention(mail) && !offered.has(mail.id),
+  );
+}
 export function dashboardSummary(state: DemoState) {
   const rows = pipelineRows(state);
   return {
-    pending: state.mails.filter(needsAttention).length,
+    pending: waitingMails(state).length,
     active: rows.filter((row) => row.stage < 6).length,
     lowStock: state.stock.filter((product) => product.qty < product.min).length,
     stops: (state.routeOrderIds ?? state.route).length,
@@ -239,8 +240,7 @@ export function attentionMails(
   state: DemoState,
   today = pragueDate(),
 ): AttentionMail[] {
-  return state.mails
-    .filter(needsAttention)
+  return waitingMails(state)
     .map((mail, index) => ({ mail, index, rank: mailUrgency(mail, today) }))
     .sort(
       (a, b) =>

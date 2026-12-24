@@ -1,7 +1,9 @@
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { demoSchema, type DemoQuote, type DemoState } from "@/demo/schema";
-import { isAnswered, isRealMail } from "./mail-flags";
+import { isAnswered, isRealMail, isRealMailId } from "./mail-flags";
+import { recordOffer } from "./offer";
+import { caseTotals } from "./totals";
 import { dispatchedStatuses, reservations } from "./stock";
 import {
   caseRecord,
@@ -13,6 +15,7 @@ import {
   productById,
 } from "@/demo/case-adapter";
 
+export { caseTotals };
 const ExactDecimal = Decimal.clone({ precision: 40 });
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/);
 const base = { quoteId: id };
@@ -35,6 +38,21 @@ export const caseCommandSchema = z.discriminatedUnion("kind", [
     .object({ ...base, kind: z.literal("place"), value: z.string().max(300) })
     .strict(),
   // Transport distance (km) measured on Mapy.com: sets the "Doprava" line quantity.
+  z
+    .object({
+      ...base,
+      kind: z.literal("customer"),
+      value: z.string().trim().min(1, "Vyplňte zákazníka.").max(200),
+    })
+    .strict(),
+  // The person handed the approved version over another way than by e-mail from here.
+  z
+    .object({
+      ...base,
+      kind: z.literal("offer-sent"),
+      version: z.number().int().positive(),
+    })
+    .strict(),
   z
     .object({ ...base, kind: z.literal("transport"), km: z.string().max(30) })
     .strict(),
@@ -76,33 +94,6 @@ export const caseCommandSchema = z.discriminatedUnion("kind", [
     .strict(),
 ]);
 export type CaseCommand = z.infer<typeof caseCommandSchema>;
-const money = (value: Decimal.Value) =>
-  new ExactDecimal(value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
-/** Demo policy: round each line to CZK cents, then calculate document VAT on the line sum. */
-export function caseTotals(quote: Pick<DemoQuote, "lines">) {
-  const net = quote.lines.reduce(
-    (sum, line) =>
-      sum.plus(money(new ExactDecimal(line.qty).times(line.price))),
-    new ExactDecimal(0),
-  );
-  const cost = quote.lines.reduce(
-    (sum, line) => sum.plus(money(new ExactDecimal(line.qty).times(line.cost))),
-    new ExactDecimal(0),
-  );
-  const vat = money(net.times("0.21"));
-  const profit = net.minus(cost);
-  return {
-    net: net.toFixed(2),
-    cost: cost.toFixed(2),
-    vat: vat.toFixed(2),
-    gross: net.plus(vat).toFixed(2),
-    profit: profit.toFixed(2),
-    margin: net.isZero() ? "0.0" : profit.dividedBy(net).times(100).toFixed(1),
-    lineNet: quote.lines.map((line) =>
-      money(new ExactDecimal(line.qty).times(line.price)).toFixed(2),
-    ),
-  };
-}
 /** Shortage per line against stock not reserved for other orders. */
 export function caseShortages(state: DemoState, quote: DemoQuote) {
   const remaining = new Map<string, Decimal>();
@@ -208,7 +199,10 @@ export function applyCaseCommand(
       },
     ];
   };
+  // Steps of a real offer are real, the same steps of a sample one are a demo.
+  const demo = isRealMailId(quote.mailId) ? "" : " (demo)";
   const editable = [
+    "customer",
     "edit-line",
     "product",
     "add-line",
@@ -269,6 +263,22 @@ export function applyCaseCommand(
     case "place":
       quote.place = command.value.trim();
       break;
+    case "customer":
+      if (quote.approvedRevisions?.length)
+        throw new Error(
+          "Zákazníka jde změnit jen před prvním schválením nabídky.",
+        );
+      quote.customer = command.value;
+      break;
+    case "offer-sent":
+      return demoSchema.parse(
+        recordOffer(
+          state,
+          quote.id,
+          { version: command.version, at: now, via: "manual" },
+          "",
+        ),
+      );
     case "transport": {
       const km = parseCaseNumber(command.km);
       if (km <= 0 || km > 10000)
@@ -333,7 +343,7 @@ export function applyCaseCommand(
       assertQuote(quote);
       seal(quote, now);
       quote.state = "Nabídka odeslána";
-      log("Nabídka schválena (demo)");
+      log(`Nabídka schválena${demo}`);
       break;
     case "revise":
       if (quote.state !== "Nabídka odeslána" || order)
@@ -341,7 +351,7 @@ export function applyCaseCommand(
       seal(quote, now);
       quote.version = (quote.version ?? 1) + 1;
       quote.state = "Koncept";
-      log(`Vytvořena revize ${quote.version} (demo)`);
+      log(`Vytvořena revize ${quote.version}${demo}`);
       break;
     case "confirm":
       if (order && quote.state === "Zakázka potvrzena") return state;
@@ -362,7 +372,7 @@ export function applyCaseCommand(
           : "Připraveno",
         quoteId: quote.id,
       });
-      log("Zákazník potvrdil nabídku (demo)");
+      log(`Zákazník potvrdil nabídku${demo}`);
       break;
     case "prepare-purchases": {
       if (quote.state !== "Zakázka potvrzena" || !order)
@@ -465,28 +475,4 @@ export function applyCaseCommand(
       break;
   }
   return demoSchema.parse(state);
-}
-const escapeHtml = (value: string) =>
-  value.replace(
-    /[&<>"']/g,
-    (char) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        char
-      ]!,
-  );
-/** Printable offer. A sample one says so; an own company's offer is a real document. */
-export function quoteDocument(
-  quote: DemoQuote,
-  state?: DemoState,
-  sample = true,
-) {
-  const title = `${escapeHtml(quote.id)}${sample ? " – DEMO" : ""}`;
-  const totals = caseTotals(quote);
-  const rows = quote.lines
-    .map((line, index) => {
-      const product = lineProduct(line, state);
-      return `<tr><td>${escapeHtml(product.name)}</td><td>${line.qty} ${escapeHtml(product.unit)}</td><td>${totals.lineNet[index]} Kč</td></tr>`;
-    })
-    .join("");
-  return `<!doctype html><html lang="cs"><meta charset="utf-8"><title>${title}</title><h1>Cenová nabídka ${title}</h1><p>${escapeHtml(quote.customer)} · ${escapeHtml(quote.subject)}</p><p>Místo dodání: ${escapeHtml(quote.place)}</p><table border="1" cellpadding="8"><tr><th>Položka</th><th>Množství</th><th>Cena bez DPH</th></tr>${rows}</table><p>Bez DPH: ${totals.net} Kč · DPH 21 %: ${totals.vat} Kč</p><h2>Celkem: ${totals.gross} Kč</h2><p>Revize ${quote.version ?? 1}.${sample ? " Fiktivní ukázka, nezávazná." : ""}</p></html>`;
 }

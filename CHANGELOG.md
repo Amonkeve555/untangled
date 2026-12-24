@@ -2,6 +2,31 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.15.0 – 24. 12. 2026
+
+Zákazník dostane opravdovou nabídku: PDF s údaji vaší firmy, odeslané z vaší schránky.
+
+### Nové
+
+- **Údaje firmy** v Nastavení: název, adresa, IČO, DIČ, kontakty, platnost nabídky a text pod cenami. Vzor v PDF si stáhnete hned tam.
+- **Nabídka v PDF.** Stáhnete ji z kalkulace i z dokumentů zakázky. Nákupní ceny, marže ani interní poznámky v ní nejsou. Neschválená nabídka je označená jako návrh, nabídka z ukázkového e-mailu jako ukázka.
+- **Odeslání zákazníkovi.** Po schválení otevřete náhled, zkontrolujete adresáta, text i přiložené PDF a teprve pak odešlete. Jedna schválená verze odejde nejvýš jednou.
+- **Předal(a) jsem ji jinak.** Když nabídku předáte osobně nebo jinou cestou, jen to zapíšete.
+- **Zákazník na nabídce.** Jméno zákazníka jde před prvním schválením opravit.
+
+### Změněno
+
+- Schválení nabídky jen uzamkne ceny. Dokud nabídka opravdu neodejde, píše se u ní „Nabídka schválena“ a další krok je „Odeslat nabídku“. Připomenutí se počítá od skutečného odeslání.
+- Místo HTML souboru s označením demo se stahuje PDF.
+- Částky s haléři mají vždy dvě desetinná místa (24 538,80 Kč).
+
+### Opraveno
+
+- V kalkulaci na běžném monitoru je vidět i křížek pro smazání řádku.
+- Tlačítka v Nastavení se nelepí na sebe.
+
+Nabídky zatím počítají jen s DPH 21 %. Databáze se nemění, dá se vrátit na 0.14.1. Odesílání potřebuje stejné nastavení serveru jako odpovědi na e-maily a avíza o rozvozu.
+
 ## 0.14.1 – 24. 12. 2026
 
 Vlastní firma projde celou cestu od poptávky po doručení. Dřív končila hned u kalkulace.

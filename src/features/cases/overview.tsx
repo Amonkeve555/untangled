@@ -1,6 +1,7 @@
 "use client";
 import type { CaseViewProps } from "./types";
 import { Button, Card } from "@/components/ui";
+import { offerStatus } from "@/domain/offer";
 export function CaseOverview({
   quoteId,
   quote,
@@ -28,7 +29,9 @@ export function CaseOverview({
           {!locked
             ? "Zkontrolujte položky, ceny a místo dodání před schválením nabídky."
             : !order
-              ? "Nabídka je uzamčená. Zaznamenejte potvrzení zákazníka, nebo připravte novou revizi."
+              ? offerStatus(quote) === "Nabídka schválena"
+                ? "Nabídka je schválená, ale zákazník ji ještě nemá. Pošlete ji v části Kalkulace."
+                : "Nabídka je uzamčená. Zaznamenejte potvrzení zákazníka, nebo připravte novou revizi."
               : !ready
                 ? "Ověřte materiál a propojené nákupy před plánováním doručení."
                 : "Materiál je připravený. Průběh doručení najdete v sekci Rozvoz."}

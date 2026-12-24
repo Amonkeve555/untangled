@@ -5,6 +5,8 @@ import { Button, Card } from "@/components/ui";
 import { SendReply } from "@/features/mail/send-reply";
 import { isAnswered, isRealMail } from "@/domain/mail-flags";
 import { replyEnvelope } from "@/domain/mail-sync";
+import { sentOffers } from "@/domain/offer";
+import { ThreadEntries } from "@/features/mail/thread";
 export function CaseCommunication({
   state,
   quoteId,
@@ -22,6 +24,7 @@ export function CaseCommunication({
     live = real && !!replyEnvelope(state, mail.id),
     answered = isAnswered(mail);
   const draft = drafts.reply ?? mail.draft;
+  const offers = sentOffers(state, [mail]);
   return (
     <>
       <Card>
@@ -36,6 +39,9 @@ export function CaseCommunication({
           {sourceLink}
         </div>
         <p className="case-message">{mail.body}</p>
+        <ThreadEntries
+          entries={offers.map((offer) => ({ kind: "offer", offer }))}
+        />
       </Card>
       <Card>
         <h3>{real && answered ? "Vaše odpověď" : "Návrh odpovědi"}</h3>

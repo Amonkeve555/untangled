@@ -2,30 +2,34 @@
 import { AddressInput } from "@/components/address-input";
 import Link from "next/link";
 import { inventoryHref } from "@/domain/inventory";
+import { OfferPanel } from "./offer-panel";
 import type { CaseViewProps } from "./types";
 import { Button, Card } from "@/components/ui";
 import { getProducts, lineProduct } from "@/demo/case-adapter";
 import { formatMoney } from "@/domain/dashboard";
 import { transportProduct } from "@/domain/cases";
+import { isRealOffer } from "@/domain/offer";
 import { TransportEstimate } from "./transport-estimate";
 import { companyDepot } from "@/domain/delivery-runs";
-export function CaseCalculation({
-  state,
-  quoteId,
-  quote,
-  totals,
-  shortages,
-  locked,
-  pending,
-  blocked,
-  drafts,
-  errors,
-  run,
-  field,
-  sourceLink,
-  approveActions,
-  ownCompany,
-}: CaseViewProps) {
+export function CaseCalculation(props: CaseViewProps) {
+  const {
+    state,
+    quoteId,
+    quote,
+    totals,
+    shortages,
+    locked,
+    pending,
+    blocked,
+    drafts,
+    errors,
+    run,
+    field,
+    sourceLink,
+    approveActions,
+    ownCompany,
+  } = props;
+  const real = isRealOffer(quote);
   const goods = getProducts(state);
   const transport = transportProduct(state);
   const transportLine = transport
@@ -59,6 +63,26 @@ export function CaseCalculation({
               ? " Pro změny vytvořte novou revizi."
               : " Zakázka je potvrzená."}
           </div>
+        )}
+        {real && (
+          <label className="case-place" htmlFor="qcustomer">
+            Zákazník na nabídce
+            <input
+              id="qcustomer"
+              maxLength={200}
+              // The name is part of what was approved and stays with every later version.
+              disabled={locked || !!quote.approvedRevisions?.length}
+              value={drafts.customer ?? quote.customer}
+              aria-invalid={!!errors.customer}
+              onChange={(event) =>
+                field("customer", event.target.value, {
+                  kind: "customer",
+                  quoteId,
+                  value: event.target.value,
+                })
+              }
+            />
+          </label>
         )}
         <label className="case-place" htmlFor="qplace">
           Místo dodání
@@ -241,7 +265,7 @@ export function CaseCalculation({
             </div>
           ))}
         </div>
-        {approveActions}
+        {real ? <OfferPanel {...props} /> : approveActions}
       </Card>
       <Card>
         <h3>Chybějící materiál</h3>

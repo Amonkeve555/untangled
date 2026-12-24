@@ -23,6 +23,7 @@ import { ActionSettings } from "@/features/settings/actions";
 import { WorkspaceHistory } from "@/features/settings/history";
 import { CompanyDocuments } from "@/features/settings/documents";
 import { AccessReviewSettings } from "@/features/settings/access-review";
+import { CompanySettings } from "@/features/settings/company";
 export function Workspace({
   section = "overview",
   quoteId,
@@ -109,6 +110,8 @@ export function Workspace({
               <Orders orderId={orderId} />
             ) : section === "settings" ? (
               <Settings />
+            ) : section === "company" ? (
+              <CompanySettings />
             ) : section === "actions" ? (
               <ActionSettings />
             ) : section === "access" ? (

@@ -118,9 +118,11 @@ for (const [width, height, shortage] of [
     await page.getByRole("tab", { name: "Dokumenty", exact: true }).click();
     const download = page.waitForEvent("download");
     await page
-      .getByRole("button", { name: "Stáhnout HTML nabídku", exact: true })
+      .getByRole("button", { name: "Stáhnout nabídku v PDF", exact: true })
       .click();
-    expect((await download).suggestedFilename()).toBe("N-1001-demo.html");
+    expect((await download).suggestedFilename()).toBe(
+      "Nabidka-N-1001-ukazka.pdf",
+    );
     await page.reload();
     await expect(page.locator(".case-status")).toHaveText("Dokončeno");
     await page.goto("/orders");

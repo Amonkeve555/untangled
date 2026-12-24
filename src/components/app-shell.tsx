@@ -14,6 +14,11 @@ const pageCopy = {
     "Přístupy a uchovávání dat",
     "Kontrola členů a úklid starých záznamů.",
   ],
+  company: [
+    "NASTAVENÍ / FIRMA",
+    "Údaje firmy",
+    "Název, IČO a kontakty na vašich nabídkách.",
+  ],
   documents: [
     "NASTAVENÍ / DOKUMENTY",
     "Dokumenty firmy",
@@ -135,6 +140,7 @@ export function AppShell({
     .toLocaleUpperCase("cs");
   const settingsSection = [
     "settings",
+    "company",
     "suppliers",
     "ai-settings",
     "mail-settings",

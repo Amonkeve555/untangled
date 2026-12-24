@@ -61,8 +61,10 @@ export function todoMails(mails: Mail[]) {
     .sort((a, b) => rank(a) - rank(b));
 }
 
+export const isRealMailId = (id: string | undefined) =>
+  !!id?.startsWith("imap-");
 /** Mail read from a connected mailbox (as opposed to fictional samples). */
-export const isRealMail = (mail: Mail) => mail.id.startsWith("imap-");
+export const isRealMail = (mail: Mail) => isRealMailId(mail.id);
 
 /**
  * Not every real e-mail is an inquiry: it enters the pipeline only once someone marks it

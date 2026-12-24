@@ -1,4 +1,7 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { pdfPages } from "../helpers/pdf-text";
 const origin = "http://127.0.0.1:3000";
 const workspace = async (page: Page) =>
   (await page.request.get("/api/workspace")).json();
@@ -14,7 +17,7 @@ const switchTo = async (page: Page, tenantId: string) => {
 test("an own company goes from a real inquiry to a confirmed order with its own goods and no demo wording", async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(180000);
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
   await page.goto("/login");
@@ -134,14 +137,78 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
     .toBe("Dobrý den, ozveme se zítra. Děkujeme.");
   await page.goto("/cases/N-1001");
 
-  await page.getByRole("tab", { name: "Kalkulace", exact: true }).click();
+  // Company details appear on the offer.
+  await page.goto("/settings/company");
+  await expect(page.getByLabel("Název firmy")).toHaveValue("Tesařství Zkouška");
+  await page.getByLabel("Adresa sídla").fill("Příčná 12, 664 51 Šlapanice");
+  await page.getByLabel("IČO", { exact: true }).fill("12345678");
+  await page.getByRole("button", { name: "Uložit údaje" }).click();
+  await expect(page.locator(".settings-error")).toContainText("IČO");
+  await page.getByLabel("IČO", { exact: true }).fill("12345679");
+  await page.getByRole("button", { name: "Uložit údaje" }).click();
+  await expect(page.locator(".settings-notice")).toContainText("uložené");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+
+  await page.goto("/cases/N-1001?section=calculation");
+  await page.getByLabel("Zákazník na nabídce").fill("Dvořáková s.r.o.");
+  await expect(page.locator(".case-save-state")).toContainText("Uloženo");
   await page
     .getByRole("button", { name: "Schválit nabídku", exact: true })
     .click();
+  await expect(page.locator(".case-status")).toHaveText("Nabídka schválena");
+  await expect(page.getByLabel("Zákazník na nabídce")).toBeDisabled();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Stáhnout PDF", exact: true }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("Nabidka-N-1001.pdf");
+  const printed = pdfPages(await readFile(await file.path())).flat();
+  for (const line of [
+    "Tesařství Zkouška",
+    "IČO 12345679",
+    "Dvořáková s.r.o.",
+    "18 634,00 Kč",
+  ])
+    expect(printed).toContain(line);
+
+  // Sending needs a look at the exact recipient, text and document.
+  await page.getByRole("button", { name: "Odeslat zákazníkovi…" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("jana@example.invalid");
+  await expect(
+    dialog.getByRole("link", { name: /Nabidka-N-1001\.pdf/ }),
+  ).toHaveAttribute("href", /^blob:/);
+  const confirmSend = dialog.getByRole("button", {
+    name: "Odeslat",
+    exact: true,
+  });
+  await expect(confirmSend).toBeDisabled();
+  await dialog.getByRole("checkbox").check();
+  await expect(confirmSend).toBeEnabled();
+  await dialog.getByLabel("Text e-mailu").fill("Dobrý den, posíláme nabídku.");
+  await expect(confirmSend, "another text needs another look").toBeDisabled();
+  await dialog.getByRole("checkbox").check();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await confirmSend.click();
+  // No server key in the fake environment: nothing leaves and the text stays.
+  await expect(dialog.getByRole("alert")).toContainText("není na serveru");
+  await expect(dialog.getByLabel("Text e-mailu")).toHaveValue(
+    "Dobrý den, posíláme nabídku.",
+  );
+  await dialog.getByRole("button", { name: "Zrušit" }).click();
+  await expect(page.locator(".case-status")).toHaveText("Nabídka schválena");
+
+  await page
+    .getByRole("button", { name: "Předal(a) jsem ji jinak", exact: true })
+    .click();
+  await expect(page.locator(".case-status")).toHaveText("Nabídka odeslána");
   await page
     .getByRole("button", { name: "Zákazník potvrdil – vytvořit zakázku" })
     .click();
   await expect(page.locator(".case-status")).toHaveText("Připraveno");
+  const saved = (await workspace(page)).state.quotes[0];
+  expect(saved.customer).toBe("Dvořáková s.r.o.");
+  expect(saved.offers).toHaveLength(1);
+  expect(saved.offers[0]).toMatchObject({ version: 1, via: "manual" });
 
   // Real records are never called samples, on any screen of the daily work.
   for (const path of [
@@ -160,6 +227,7 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
     "/purchases",
     "/deliveries",
     "/settings",
+    "/settings/company",
     "/settings/suppliers",
     "/settings/documents",
     "/settings/mail",
