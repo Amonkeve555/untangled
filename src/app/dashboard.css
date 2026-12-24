@@ -440,6 +440,47 @@
   text-decoration: none;
   border-top: 1px solid var(--divider);
 }
+/* A mail row next to its button; the row itself stays one big link. */
+.workspace-root .attention-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--divider);
+}
+.workspace-root .attention-item .attention-row {
+  flex: 1;
+  min-width: 0;
+  border-top: 0;
+}
+.workspace-root .attention-done {
+  flex: none;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.workspace-root .attention-done:hover:not(:disabled) {
+  color: #276443;
+  border-color: #9fd0b4;
+  background: #eef8f2;
+}
+.workspace-root .attention-undo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.workspace-root .attention-undo:not(:empty) {
+  margin-top: 12px;
+  padding: 4px 6px 4px 14px;
+  border-radius: 12px;
+  background: #eef8f2;
+  color: #276443;
+}
 .workspace-root .attention-row:hover .attention-content strong {
   color: var(--accent);
 }
@@ -1228,6 +1269,16 @@
   }
   .workspace-root .attention-row {
     gap: 10px;
+  }
+  /* On a phone the check mark alone keeps room for the subject. */
+  .workspace-root .attention-done {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 16px;
+  }
+  .workspace-root .attention-done > span + span {
+    display: none;
   }
   .workspace-root .sender-avatar {
     width: 32px;

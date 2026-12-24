@@ -268,6 +268,22 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
     .getByRole("button", { name: "Předal(a) jsem ji jinak", exact: true })
     .click();
   await expect(page.locator(".case-status")).toHaveText("Nabídka odeslána");
+  // The reminder has its own text and the same review; nothing leaves here either.
+  await page.getByRole("button", { name: "Připomenout e-mailem…" }).click();
+  await expect(dialog).toContainText("Připomenout nabídku");
+  await expect(dialog.getByLabel("Text e-mailu")).toHaveValue(
+    /jste od nás dostali cenovou nabídku N-1001/,
+  );
+  await expect(page).toHaveTitle("Untangle | Pracovní prostor");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await dialog.getByRole("checkbox").check();
+  await confirmSend.click();
+  await expect(dialog.getByRole("alert")).toContainText("není na serveru");
+  await dialog.getByRole("button", { name: "Zrušit" }).click();
+  expect((await workspace(page)).state.quotes[0].offers[0].reminders).toBe(
+    undefined,
+  );
+
   await page
     .getByRole("button", { name: "Zákazník potvrdil – vytvořit zakázku" })
     .click();
@@ -285,6 +301,18 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
   expect((await workspace(page)).state.orders[0].invoice.number).toBe(
     "2026-001",
   );
+  // The order from an offer keeps real files, not only their names.
+  const files = page.locator(".document-panel");
+  await files.getByLabel(/^Soubor/).setInputFiles({
+    name: "Výkres terasy.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.4\nFiktivní výkres\n%%EOF"),
+  });
+  await files.getByRole("button", { name: "Nahrát soubor" }).click();
+  await expect(files.getByRole("list")).toContainText("Výkres terasy.pdf");
+  await expect(page.locator("#docName")).toHaveCount(0);
+  await expect(page).toHaveTitle("Untangle | Pracovní prostor");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   const saved = (await workspace(page)).state.quotes[0];
   expect(saved.customer).toBe("Dvořáková s.r.o.");
   expect(saved.offers).toHaveLength(1);

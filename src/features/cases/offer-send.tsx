@@ -8,6 +8,7 @@ import {
   offerContent,
   offerFingerprint,
   offerMessage,
+  reminderMessage,
   type OfferContent,
 } from "@/domain/offer";
 import { fileSize } from "@/features/mail/attachments";
@@ -22,21 +23,27 @@ type Review = {
 };
 
 /**
- * Sends the approved offer from the company's mailbox. The person checks the recipient,
- * the text and the document and confirms; the server builds the same document again and
- * refuses to send anything else.
+ * Sends the approved offer, or a reminder of the one that left, from the company's mailbox.
+ * The person checks the recipient, the text and the document and confirms; the server builds
+ * the same document again and refuses to send anything else.
  */
 export function OfferSend({
   quoteId,
   mailId,
   disabled,
+  primary = true,
+  reminder,
   onSent,
 }: {
   quoteId: string;
   mailId: string;
   disabled: boolean;
+  primary?: boolean;
+  /** Asks about the offer sent at `sentAt`; `order` counts its reminders from 1. */
+  reminder?: { order: number; sentAt: string };
   onSent(to: string): void;
 }) {
+  const id = reminder ? "offer-reminder" : "offer-send";
   const repository = useDemoRepository();
   const dialog = useRef<HTMLDialogElement>(null);
   const [review, setReview] = useState<Review | null>(null),
@@ -72,7 +79,13 @@ export function OfferSend({
         url: URL.createObjectURL(file),
       });
       // Text the person already edited stays, also after a failed attempt.
-      setBody((current) => current || offerMessage(content));
+      setBody(
+        (current) =>
+          current ||
+          (reminder
+            ? reminderMessage(content, reminder.sentAt)
+            : offerMessage(content)),
+      );
       setChecked(false);
       dialog.current?.showModal();
     } catch {
@@ -106,6 +119,7 @@ export function OfferSend({
         subject: envelope.subject,
         body: body.trim(),
         content: review.fingerprint,
+        ...(reminder ? { reminder: reminder.order } : {}),
       }),
     );
   };
@@ -116,6 +130,7 @@ export function OfferSend({
       kind: "mail-offer-resolve",
       quoteId,
       version,
+      ...(reminder ? { reminder: reminder.order } : {}),
       outcome,
     });
     if (outcome === "sent" || result.error) return finish(result);
@@ -125,12 +140,16 @@ export function OfferSend({
   return (
     <>
       <Button
-        primary
+        primary={primary}
         disabled={disabled || pending}
-        data-action="offerSend"
+        data-action={reminder ? "offerRemind" : "offerSend"}
         onClick={() => void open()}
       >
-        {pending && !review ? "Připravuji nabídku…" : "Odeslat zákazníkovi…"}
+        {pending && !review
+          ? "Připravuji nabídku…"
+          : reminder
+            ? "Připomenout e-mailem…"
+            : "Odeslat zákazníkovi…"}
       </Button>
       {!review && error && (
         <p className="case-error" role="alert">
@@ -140,12 +159,14 @@ export function OfferSend({
       <dialog
         ref={dialog}
         className="mail-send-dialog offer-send-dialog"
-        aria-labelledby="offer-send-title"
+        aria-labelledby={`${id}-title`}
         onCancel={(event) => {
           if (pending) event.preventDefault();
         }}
       >
-        <h2 id="offer-send-title">Odeslat nabídku zákazníkovi</h2>
+        <h2 id={`${id}-title`}>
+          {reminder ? "Připomenout nabídku" : "Odeslat nabídku zákazníkovi"}
+        </h2>
         <dl>
           <dt>Od</dt>
           <dd>{envelope.from}</dd>
@@ -162,11 +183,11 @@ export function OfferSend({
             )}
           </dd>
         </dl>
-        <label className="offer-send-text" htmlFor="offer-body">
+        <label className="offer-send-text" htmlFor={`${id}-body`}>
           Text e-mailu
         </label>
         <textarea
-          id="offer-body"
+          id={`${id}-body`}
           rows={11}
           maxLength={10000}
           value={body}
@@ -200,19 +221,19 @@ export function OfferSend({
         {uncertain && (
           <div className="mail-send-uncertain">
             <p>
-              Podívejte se do složky Odeslané ve své schránce, jestli tam
-              nabídka je.
+              Podívejte se do složky Odeslané ve své schránce, jestli tam e-mail
+              je.
             </p>
             {repository.role === "owner" ? (
               <>
                 <Button disabled={pending} onClick={() => void resolve("sent")}>
-                  Ano, nabídka odešla
+                  Ano, odešel
                 </Button>
                 <Button
                   disabled={pending}
                   onClick={() => void resolve("failed")}
                 >
-                  Ne, neodešla
+                  Ne, neodešel
                 </Button>
               </>
             ) : (

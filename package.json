@@ -1,6 +1,6 @@
 {
   "name": "business-hub",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -17,7 +17,8 @@
     "format:check": "prettier --check src tests/e2e tests/cloud tests/unit scripts *.ts *.mjs package.json tsconfig.json",
     "test:e2e:production": "npm run build && PLAYWRIGHT_PRODUCTION=1 playwright test",
     "test:visual:update": "playwright test tests/e2e/dashboard.spec.ts --update-snapshots",
-    "test:cloud": "playwright test --config playwright.cloud.config.ts"
+    "test:cloud": "playwright test --config playwright.cloud.config.ts",
+    "news": "node --import tsx scripts/build-news.mjs"
   },
   "dependencies": {
     "@fontsource-variable/caveat": "^5.3.1",

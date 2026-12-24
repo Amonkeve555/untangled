@@ -79,6 +79,9 @@ export function Settings() {
                 Historie změn ↗
               </Link>
             )}
+            <Link className="button" href="/settings/news">
+              Co je nového ve verzi {process.env.APP_VERSION} ↗
+            </Link>
           </div>
         </Card>
         <Card>

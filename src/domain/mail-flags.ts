@@ -11,9 +11,24 @@ export const priorityLabels: Record<MailPriority, string> = {
 
 type Mail = DemoState["mails"][number];
 
-/** New mail from a connected mailbox starts unread; samples and older mail count as read. */
+/**
+ * Settled without a reply, for example on the phone. The mark belongs to the message, so
+ * whatever the customer writes later waits again (`setConversationHandled`).
+ */
+export function isHandled(mail: Mail) {
+  return typeof (mail as { handledAt?: unknown }).handledAt === "string";
+}
+
+/** The message without the settled mark: someone wants to handle it again. */
+export function reopenMail(mail: Mail): Mail {
+  const open: Mail & { handledAt?: unknown } = { ...mail };
+  delete open.handledAt;
+  return open;
+}
+
+/** New mail from a connected mailbox starts unread; samples, settled and older mail count as read. */
 export function isUnread(mail: Mail) {
-  return (mail as { read?: unknown }).read === false;
+  return (mail as { read?: unknown }).read === false && !isHandled(mail);
 }
 
 export function mailPriority(mail: Mail): MailPriority | null {
@@ -37,7 +52,10 @@ function updateMail(
 }
 
 export function markMailRead(state: DemoState, id: string, read: boolean) {
-  return updateMail(state, id, (mail) => ({ ...mail, read }));
+  return updateMail(state, id, (mail) => ({
+    ...(read ? mail : reopenMail(mail)),
+    read,
+  }));
 }
 
 export function setMailPriority(
@@ -46,9 +64,9 @@ export function setMailPriority(
   priority: MailPriority | null,
 ) {
   return updateMail(state, id, (mail) => {
+    if (priority) return { ...reopenMail(mail), priority };
     const next: Mail & { priority?: MailPriority } = { ...mail };
-    if (priority) next.priority = priority;
-    else delete next.priority;
+    delete next.priority;
     return next;
   });
 }
@@ -57,7 +75,7 @@ export function setMailPriority(
 export function todoMails(mails: Mail[]) {
   const rank = (mail: Mail) => mailPriorities.indexOf(mailPriority(mail)!);
   return mails
-    .filter((mail) => mailPriority(mail))
+    .filter((mail) => mailPriority(mail) && !isHandled(mail))
     .sort((a, b) => rank(a) - rank(b));
 }
 
@@ -95,7 +113,7 @@ export function isAnswered(mail: Mail) {
 
 /** Waiting for someone: unanswered samples; real mail when unread, an inquiry or marked to handle. */
 export function needsAttention(mail: Mail) {
-  if (isAnswered(mail)) return false;
+  if (isAnswered(mail) || isHandled(mail)) return false;
   return isRealMail(mail)
     ? isUnread(mail) || isInquiry(mail) || mailPriority(mail) !== null
     : true;
@@ -118,7 +136,7 @@ export function senderParts(from: string) {
 export type MailFilters = {
   priority?: "all" | MailPriority | "none";
   read?: "all" | "unread" | "read";
-  /** Handled = a reply was sent. */
+  /** Done = a reply was sent, or the message was settled without one. */
   handled?: "all" | "open" | "done";
   inquiry?: "all" | "yes" | "no";
   /** Free text matched against the subject and the sender (name or address). */
@@ -145,8 +163,10 @@ export function filterMails<T extends Mail>(mails: T[], filters: MailFilters) {
     }
     if (filters.read === "unread" && !isUnread(mail)) return false;
     if (filters.read === "read" && isUnread(mail)) return false;
-    if (filters.handled === "open" && isAnswered(mail)) return false;
-    if (filters.handled === "done" && !isAnswered(mail)) return false;
+    if (filters.handled && filters.handled !== "all") {
+      const done = isAnswered(mail) || isHandled(mail);
+      if (done !== (filters.handled === "done")) return false;
+    }
     if (filters.inquiry === "yes" && !isInquiry(mail)) return false;
     if (filters.inquiry === "no" && isInquiry(mail)) return false;
     return true;

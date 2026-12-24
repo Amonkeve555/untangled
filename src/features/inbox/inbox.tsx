@@ -25,11 +25,13 @@ import {
   ThreadEntries,
   threadTimeline,
 } from "@/features/mail/thread";
+import { setConversationHandled } from "@/domain/conversations";
 import { mailThread, splitQuoted, threadSizes } from "@/domain/mail-thread";
 import { replyEnvelope } from "@/domain/mail-sync";
 import { sentOffers } from "@/domain/offer";
 import {
   isAnswered,
+  isHandled,
   isInquiry,
   isRealMail,
   filterMails,
@@ -274,6 +276,7 @@ export function Inbox() {
   const real = !!selected && isRealMail(selected);
   const live = real && !!replyEnvelope(repository.state, selected.id);
   const liveSent = real && isAnswered(selected);
+  const handled = !!selected && isHandled(selected);
   const sender = senderParts(selected?.from ?? "");
   const thread = selected ? mailThread(repository.state, selected.id) : [];
   const timeline = selected
@@ -495,9 +498,9 @@ export function Inbox() {
                       </span>
                       <span className="mail-list-badges">
                         {isRealMail(mail) ? (
-                          isAnswered(mail) ? (
+                          isAnswered(mail) || isHandled(mail) ? (
                             <span className="mail-state approved">
-                              Odpovězeno
+                              {isAnswered(mail) ? "Odpovězeno" : "Vyřízeno"}
                             </span>
                           ) : (
                             isInquiry(mail) && (
@@ -506,9 +509,9 @@ export function Inbox() {
                           )
                         ) : (
                           <span
-                            className={`mail-state${mail.sent ? " approved" : ""}`}
+                            className={`mail-state${mail.sent || isHandled(mail) ? " approved" : ""}`}
                           >
-                            {mail.sent ? "Vyřízeno" : "Čeká"}
+                            {mail.sent || isHandled(mail) ? "Vyřízeno" : "Čeká"}
                           </span>
                         )}
                       </span>
@@ -557,16 +560,20 @@ export function Inbox() {
                     <Icon index={1} />
                     {recipient(selected)}
                   </span>
-                  <span className={`mail-state${approved ? " approved" : ""}`}>
+                  <span
+                    className={`mail-state${approved || handled ? " approved" : ""}`}
+                  >
                     {approved
                       ? real
                         ? "Odpověď odeslána"
                         : "Odpověď schválena (demo)"
-                      : "Čeká na odpověď"}
+                      : handled
+                        ? "Vyřízeno bez odpovědi"
+                        : "Čeká na odpověď"}
                   </span>
                 </div>
-                {isRealMail(selected) && (
-                  <div className="mail-triage">
+                <div className="mail-triage">
+                  {isRealMail(selected) && (
                     <label className="mail-settings-option">
                       <input
                         type="checkbox"
@@ -585,8 +592,23 @@ export function Inbox() {
                       <span className="mail-switch" aria-hidden="true" />
                       Je to poptávka
                     </label>
-                  </div>
-                )}
+                  )}
+                  {!isAnswered(selected) && (
+                    <Button
+                      className="mail-handled"
+                      disabled={repository.readOnly || !!repository.error}
+                      onClick={() =>
+                        void triage((state) =>
+                          setConversationHandled(state, selected.id, !handled),
+                        )
+                      }
+                    >
+                      {handled
+                        ? "Vrátit mezi nevyřízené"
+                        : "Vyřízeno bez odpovědi"}
+                    </Button>
+                  )}
+                </div>
                 <h2 ref={subject} id="mail-subject" tabIndex={-1}>
                   {selected.subject}
                 </h2>

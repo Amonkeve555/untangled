@@ -582,6 +582,11 @@
   gap: 6px;
   margin: 0;
 }
+.workspace-root .mail-triage .mail-handled {
+  margin-left: auto;
+  padding: 7px 12px;
+  font-size: 12px;
+}
 .workspace-root .mail-triage select {
   margin-left: 4px;
   font: inherit;

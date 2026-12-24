@@ -299,6 +299,7 @@
   margin-top: 8px;
 }
 .case-content :is(p, li) > a:not(.button),
+.document-panel > a,
 .offer-send-dialog dd a {
   color: var(--accent);
   text-underline-offset: 3px;

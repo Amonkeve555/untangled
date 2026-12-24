@@ -1,4 +1,5 @@
 import {
+  isHandled,
   isInquiry,
   isRealMail,
   isUnread,
@@ -96,6 +97,8 @@ function normalizedRows(state: DemoState): PipelineRow[] {
   state.mails.forEach((mail, i) => {
     if (
       isInquiry(mail) &&
+      // Settled on the phone without a calculation: nothing is left to do.
+      !isHandled(mail) &&
       !state.quotes.some((q) =>
         q.mailId ? q.mailId === mail.id : q.mail === i,
       )

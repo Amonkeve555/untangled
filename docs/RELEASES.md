@@ -15,7 +15,7 @@ Requested by the team on 2026-12-24: every published change gets a version, the 
 ## Steps
 
 1. One branch and one pull request per release. Keep it small enough to revert as a whole.
-2. Raise the version in `package.json` and `package-lock.json` (`npm version <number> --no-git-tag-version`) and add an entry on top of `CHANGELOG.md`: Czech, written for the whole team, what changed for the person using the app. Say whether the database changes.
+2. Raise the version in `package.json` and `package-lock.json` (`npm version <number> --no-git-tag-version`) and add an entry on top of `CHANGELOG.md`: Czech, written for the whole team, what changed for the person using the app. Say whether the database changes. Then run `npm run news`, which prepares the entry for the page Nastavení → Co je nového (`src/domain/news.json`); a unit test fails when it is missing. Paragraphs after the lists are notes for the team and stay out of the app.
 3. Wait for both GitHub checks and the Vercel preview, then squash-merge with the title `<number>: <what changed>`. One version is one commit on `main`. A push to `main` deploys production by itself.
 4. When the production deployment is ready, check the site.
 5. Hand the list to the team. Optionally someone with write access publishes the GitHub release `v<number>` on that commit with the text of the changelog entry, which also creates the Git tag. Automated sessions are not allowed to create tags or releases.

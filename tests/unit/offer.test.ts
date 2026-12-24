@@ -30,6 +30,8 @@ import {
   offerSent,
   offerStatus,
   recordOffer,
+  recordReminder,
+  reminderMessage,
   sampleOffer,
   sentOffers,
 } from "../../src/domain/offer";
@@ -350,6 +352,105 @@ test("an offer handed over another way is noted without claiming an e-mail", () 
   );
 });
 
+test("a silent customer is reminded five days after the last contact", () => {
+  let state = run(saveCompanyProfile(company(), form), {
+    kind: "approve-quote",
+  });
+  assert.throws(
+    () => run(state, { kind: "offer-reminded", version: 1, reminder: 1 }),
+    /změnila/,
+    "nothing was sent yet",
+  );
+  state = recordOffer(
+    state,
+    "N-1001",
+    { version: 1, at: "2026-12-10T09:00:00.000Z", via: "mail", to: "j@x.cz" },
+    "",
+  );
+  const step = (value: DemoState, today: string) => {
+    const found = caseSteps(value, today).find((item) => item.id === "N-1001")!;
+    return [found.step, found.quoteDays];
+  };
+  const waits = "Čeká na potvrzení zákazníka",
+    remind = "Připomenout nabídku";
+  // The inquiry itself came later here, on 20 December, and counts as contact.
+  assert.deepEqual(step(state, "2026-12-24"), [waits, 14]);
+  assert.deepEqual(step(state, "2026-12-25"), [remind, 15]);
+  // A message of the customer starts the silence again.
+  const answered = demoSchema.parse({
+    ...state,
+    mails: [
+      ...state.mails,
+      {
+        ...state.mails[0],
+        id: `imap-${"c".repeat(40)}`,
+        subject: "Re: Poptávka modřín 22 m²",
+        receivedAt: "2026-12-23T09:00:00.000Z",
+      },
+    ],
+  });
+  assert.deepEqual(step(answered, "2026-12-25"), [waits, 15]);
+
+  const text = (today: string) =>
+    reminderMessage(
+      offerContent(state, "N-1001", ""),
+      state.quotes[0].offers![0].at,
+      today,
+    );
+  assert.match(
+    text("2026-12-25"),
+    /^Dobrý den,\n\ndne 10\.\s12\.\s2026 jste od nás dostali cenovou nabídku N-1001 na 24\s538,80 Kč včetně DPH\./,
+  );
+  assert.match(text("2026-12-25"), /Nabídka platí do 23\.\s1\.\s2027\./);
+  assert.match(text("2027-02-01"), /Nabídka platila do 23\.\s1\.\s2027/);
+
+  // By phone: only a note, the waiting starts again and the total wait stays.
+  state = run(
+    state,
+    { kind: "offer-reminded", version: 1, reminder: 1 },
+    "2026-12-25T09:00:00.000Z",
+  );
+  assert.deepEqual(state.quotes[0].offers![0].reminders, [
+    { at: "2026-12-25T09:00:00.000Z" },
+  ]);
+  assert.match(state.quotes[0].events!.at(-1)!.text, /mimo aplikaci/);
+  assert.deepEqual(step(state, "2026-12-29"), [waits, 19]);
+  assert.deepEqual(step(state, "2026-12-30"), [remind, 20]);
+  assert.deepEqual(sentOffers(state, state.mails), []);
+  assert.throws(
+    () => run(state, { kind: "offer-reminded", version: 1, reminder: 1 }),
+    /změnila/,
+    "the same reminder is not counted twice",
+  );
+  // An e-mailed one is a message of the conversation.
+  state = recordReminder(state, "N-1001", {
+    version: 1,
+    reminder: 2,
+    at: "2026-12-30T09:00:00.000Z",
+    to: "jana@example.invalid",
+    body: "Vyhovuje vám nabídka?",
+  });
+  assert.deepEqual(sentOffers(state, state.mails), [
+    {
+      id: "N-1001-1-reminder-2",
+      title: "Připomínka nabídky N-1001",
+      at: "2026-12-30T09:00:00.000Z",
+      body: "Vyhovuje vám nabídka?",
+      file: "Nabidka-N-1001.pdf",
+    },
+  ]);
+  assert.deepEqual(
+    fromBusinessRecords(toBusinessRecords(state)).quotes[0].offers,
+    state.quotes[0].offers,
+  );
+  state = run(state, { kind: "confirm" });
+  assert.throws(
+    () => run(state, { kind: "offer-reminded", version: 1, reminder: 3 }),
+    /změnila/,
+    "a confirmed order needs no reminder",
+  );
+});
+
 test("the customer's name can be corrected until the first approval", () => {
   let state = run(company(), { kind: "customer", value: " Dvořáková s.r.o. " });
   assert.equal(state.quotes[0].customer, "Dvořáková s.r.o.");
@@ -561,10 +662,45 @@ test("the server sends exactly the reviewed offer, once per version", async () =
   assert.ok(isAnswered(state.mails[0]));
   assert.match((await post(command)).error, /už zákazníkovi odešla/);
 
+  // A reminder brings the same document under its own key, each one at most once.
+  const reminder = { ...command, body: "Vyhovuje vám nabídka?", reminder: 1 };
+  assert.match((await post({ ...reminder, reminder: 2 })).error, /změnila/);
+  assert.match(
+    (await post({ ...reminder, content: "0".repeat(64) })).error,
+    /změnila/,
+  );
+  failure = new MailSendError("Nevíme jistě.", "uncertain");
+  assert.match((await post(reminder)).error, /Nevíme/);
+  failure = null;
+  assert.equal(
+    (await post({ ...resolve, reminder: 1, outcome: "failed" })).status,
+    200,
+  );
+  assert.equal(offerSent(state.quotes[0])!.reminders, undefined);
+  assert.equal((await post(reminder)).status, 200);
+  assert.equal(sent.length, 2);
+  assert.equal(sent[1].body, "Vyhovuje vám nabídka?");
+  assert.deepEqual(
+    [sent[1].files[0].name, text(sent[1].files[0].content)],
+    [sent[0].files[0].name, text(sent[0].files[0].content)],
+  );
+  const { approvedAt } = state.quotes[0].approvedRevisions![0];
+  assert.equal(ledger.at(-1)!.mailId, offerKey("N-1001", 1, approvedAt, 1));
+  assert.notEqual(
+    offerKey("N-1001", 1, approvedAt, 1),
+    offerKey("N-1001", 1, approvedAt),
+  );
+  assert.deepEqual(
+    offerSent(state.quotes[0])!.reminders!.map((item) => [item.to, item.body]),
+    [["jana@example.invalid", "Vyhovuje vám nabídka?"]],
+  );
+  assert.match((await post(reminder)).error, /změnila/);
+  assert.equal(sent.length, 2);
+
   // The next version is a new message under its own key.
   state = run(state, { kind: "revise" });
   state = run(state, { kind: "approve-quote" }, "2026-12-28T09:00:00.000Z");
   assert.equal((await post(await reviewed(2))).status, 200);
-  assert.equal(sent.length, 2);
-  assert.equal(sent[1].files[0].name, "Nabidka-N-1001-revize-2.pdf");
+  assert.equal(sent.length, 3);
+  assert.equal(sent[2].files[0].name, "Nabidka-N-1001-revize-2.pdf");
 });

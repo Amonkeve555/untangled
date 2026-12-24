@@ -1,6 +1,6 @@
 # Dashboard: today view
 
-`/` (**Přehled → Dnes**) answers one question: what should be handled next. Everything is derived from the current workspace snapshot by pure functions in `src/domain/dashboard.ts`; the view sends nothing and saves only that the owner hid the first steps.
+`/` (**Přehled → Dnes**) answers one question: what should be handled next. Everything is derived from the current workspace snapshot by pure functions in `src/domain/dashboard.ts`; the view sends nothing and saves only that the owner hid the first steps and that someone settled a conversation.
 
 ## Sections
 
@@ -29,6 +29,8 @@ The order figures open `/orders?filter=open|due|invoice` (`orderViews` in `src/d
 
 `waitingConversations` (`src/domain/conversations.ts`) groups messages by mailbox, counterpart and subject like the inbox does. An answer, meaning a sent reply or an offer that left, covers everything the customer wrote before it. The rest makes one row: it links to the newest message, waits since the oldest one that needs someone and shows the calculation made from any message of the conversation.
 
+**Vyřízeno** settles a conversation without a reply, for example after a phone call (`setConversationHandled`). It sets the optional field `handledAt` on the messages the conversation has at that moment, so the next message of the customer waits again. Settled messages count as read and done, also in the inbox filter, and an inquiry without a calculation leaves the pipeline. Taking it back removes only that field, so a message that was unread is unread again. The same button is in the inbox next to the message and above the selected ones.
+
 ## Ordering rules
 
 E-mail (a conversation is listed when any of its unanswered messages passes `needsAttention`; its strongest priority and marks count): high priority → inquiry waiting at least `INQUIRY_WAITING_DAYS` (2) days, oldest first → unread → normal priority → everything else → low priority. The newest message wins other ties; the stored order breaks the rest, so fictional samples keep their order. Rows show how many Prague calendar days the conversation has waited.
@@ -40,7 +42,7 @@ Case steps come from `nextStep` in `src/domain/next-step.ts`, the only place tha
 3. Rozvoz až po termínu (route dated after the deadline)
 4. Zařadit do trasy (planned, no dated route)
 5. Zajistit materiál (waiting for stock)
-6. Odeslat nabídku (approved, the customer does not have it yet), Připomenout nabídku (sent at least `QUOTE_REMINDER_DAYS`, 5, days ago)
+6. Odeslat nabídku (approved, the customer does not have it yet), Připomenout nabídku (nobody wrote for `QUOTE_REMINDER_DAYS`, 5, days, docs/OFFERS.md)
 7. Dokončit kalkulaci (draft quote)
 8. Připravit zakázku (accepted standalone order)
 9. Vyfakturovat (delivered and not invoiced, docs/BILLING.md)

@@ -1,13 +1,9 @@
 import Link from "next/link";
-import { inboxHref } from "@/domain/inbox";
-import { priorityLabels } from "@/domain/mail-flags";
 import { counted, plural } from "@/domain/czech";
 import { dayCount } from "@/domain/next-step";
 import type { DemoState } from "@/demo/schema";
 import {
   DASHBOARD_LIST_LIMIT,
-  INQUIRY_WAITING_DAYS,
-  attentionMails,
   caseSteps,
   dashboardSummary,
   formatMoney,
@@ -16,6 +12,7 @@ import {
 } from "@/domain/dashboard";
 import { Card, Button } from "@/components/ui";
 import { Icon } from "@/components/icon";
+import { AttentionCard } from "./attention";
 import { Figures } from "./figures";
 import { FirstSteps } from "./first-steps";
 export function Today({
@@ -26,12 +23,10 @@ export function Today({
   onPipeline: (stage?: string) => void;
 }) {
   const summary = dashboardSummary(state);
-  const mails = attentionMails(state);
   const steps = caseSteps(state);
   const stepsToTake = steps.filter((step) => !step.waiting).length;
   const operations = operationsSummary(state);
   const { lowStock, delivery, purchases, warnings } = operations;
-  const moreMails = mails.length - DASHBOARD_LIST_LIMIT;
   const moreSteps = steps.length - DASHBOARD_LIST_LIMIT;
   return (
     <>
@@ -66,117 +61,7 @@ export function Today({
         </Card>
       )}
       <div className="today-grid">
-        <Card className="attention-card">
-          <div className="section-heading">
-            <div>
-              <div className="eyebrow attention-eyebrow">
-                <span />
-                E-MAILY K VYŘÍZENÍ
-              </div>
-              <h2 className="card-heading">Vyžaduje pozornost</h2>
-              <p>Nejnaléhavější zprávy jsou nahoře.</p>
-            </div>
-            <span
-              className="attention-count"
-              aria-label={counted(
-                mails.length,
-                "nevyřízená konverzace",
-                "nevyřízené konverzace",
-                "nevyřízených konverzací",
-              )}
-            >
-              {mails.length}
-            </span>
-          </div>
-          <div className="attention-list">
-            {mails.slice(0, DASHBOARD_LIST_LIMIT).map((mail) => (
-              <Link className="attention-row" key={mail.id} href={mail.href}>
-                <span className="sender-avatar" aria-hidden="true">
-                  {mail.initials}
-                </span>
-                <span className="attention-content">
-                  <strong>
-                    {mail.unread && (
-                      <span className="attention-unread">
-                        <span className="sr-only">Nepřečteno: </span>
-                      </span>
-                    )}
-                    {mail.subject}
-                  </strong>
-                  <small>
-                    {mail.sender} <span aria-hidden="true">·</span>{" "}
-                    {mail.provider}
-                  </small>
-                  {(mail.priority ||
-                    mail.inquiry ||
-                    !!mail.days ||
-                    mail.count > 1 ||
-                    mail.quoteId) && (
-                    <span className="attention-tags">
-                      {mail.priority && (
-                        <span className={`dash-tag ${mail.priority}`}>
-                          {priorityLabels[mail.priority]} priorita
-                        </span>
-                      )}
-                      {mail.inquiry && (
-                        <span className="dash-tag">Poptávka</span>
-                      )}
-                      {!!mail.days && (
-                        <span
-                          className={`dash-tag ${mail.inquiry && mail.days >= INQUIRY_WAITING_DAYS ? "todo" : ""}`}
-                        >
-                          Čeká {dayCount(mail.days)}
-                        </span>
-                      )}
-                      {mail.count > 1 && (
-                        <span className="dash-tag">
-                          {counted(mail.count, "zpráva", "zprávy", "zpráv")}
-                        </span>
-                      )}
-                      {mail.quoteId && (
-                        <span className="dash-tag">
-                          Kalkulace {mail.quoteId}
-                        </span>
-                      )}
-                    </span>
-                  )}
-                </span>
-                <span className="attention-arrow" aria-hidden="true">
-                  ↗
-                </span>
-              </Link>
-            ))}
-          </div>
-          {mails.length ? (
-            <div className="attention-footer">
-              <Link
-                className="button primary attention-primary"
-                href={mails[0].href}
-              >
-                {mails[0].inquiry || mails[0].sample
-                  ? "Vyřídit první poptávku"
-                  : "Otevřít první zprávu"}{" "}
-                <span aria-hidden="true">→</span>
-              </Link>
-              {moreMails > 0 && (
-                <Link className="attention-more" href={inboxHref()}>
-                  {counted(
-                    moreMails,
-                    "další konverzace",
-                    "další konverzace",
-                    "dalších konverzací",
-                  )}{" "}
-                  v e-mailech <span aria-hidden="true">↗</span>
-                </Link>
-              )}
-            </div>
-          ) : (
-            <div className="attention-empty">
-              <span aria-hidden="true">✓</span>
-              <p>Všechny e-maily jsou vyřízeny.</p>
-            </div>
-          )}
-        </Card>
+        <AttentionCard state={state} />
         <Card className="steps-card">
           <div className="section-heading">
             <div>

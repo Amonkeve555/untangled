@@ -4,7 +4,7 @@ Implemented 2026-12-14 as the next v0.11 slice. Migration `20261214152952_privat
 
 ## Behavior
 
-`/settings/documents` lists the selected company's files, with upload, download, access/link edit and delete. Standalone order detail (`/orders/[id]`) shows an attachment panel for that order. Local/preview demo mode shows no panel on orders and a short sign-in note on the documents page, so local baselines are unchanged.
+`/settings/documents` lists the selected company's files, with upload, download, access/link edit and delete. Standalone order detail (`/orders/[id]`) and, since 0.19.0, the Dokumenty tab of an order made from an offer show an attachment panel for that order; before the customer confirms there is no order to attach to. Names written down earlier (`quote.docs`) stay listed there. Local/preview demo mode shows no panel on orders and a short sign-in note on the documents page, so local baselines are unchanged.
 
 Allowed files: PDF, PNG, JPEG, TXT, CSV, DOCX and XLSX, at most 3 MB each and 50 MB of live content per company. The type comes from the extension and must agree with the leading bytes (text must be UTF-8 without NUL); names are path-stripped, NFC-normalized, 1–160 characters, without control or reserved characters and without a leading dot. Checks run in the route and again in the database, which is authoritative.
 
@@ -30,7 +30,7 @@ Storage choice: bytes live in Postgres (bytea) rather than Supabase Storage so t
 
 ## Not covered
 
-No virus/malware scanning, no previews, no full-text search, no attachments on quotations/cases/purchases or e-mail yet, no retention schedule or restore drill (separate v0.11 items). Database administrators remain privileged.
+No virus/malware scanning, no previews, no full-text search, no attachments on quotations without an order, purchases or e-mail yet, no retention schedule or restore drill (separate v0.11 items). Database administrators remain privileged.
 
 ## Verification
 

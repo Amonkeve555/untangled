@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 import { z } from "zod";
 import { demoSchema, type DemoQuote, type DemoState } from "@/demo/schema";
 import { isAnswered, isRealMail, isRealMailId } from "./mail-flags";
-import { recordOffer } from "./offer";
+import { recordOffer, recordReminder } from "./offer";
 import { MAX_PROPOSED_LINES } from "./quote-proposal";
 import { caseTotals } from "./totals";
 import { dispatchedStatuses, reservations } from "./stock";
@@ -63,6 +63,15 @@ export const caseCommandSchema = z.discriminatedUnion("kind", [
       ...base,
       kind: z.literal("offer-sent"),
       version: z.number().int().positive(),
+    })
+    .strict(),
+  // The person reminded the customer of the offer another way, for example on the phone.
+  z
+    .object({
+      ...base,
+      kind: z.literal("offer-reminded"),
+      version: z.number().int().positive(),
+      reminder: z.number().int().min(1).max(50),
     })
     .strict(),
   z
@@ -303,6 +312,14 @@ export function applyCaseCommand(
           { version: command.version, at: now, via: "manual" },
           "",
         ),
+      );
+    case "offer-reminded":
+      return demoSchema.parse(
+        recordReminder(state, quote.id, {
+          version: command.version,
+          reminder: command.reminder,
+          at: now,
+        }),
       );
     case "transport": {
       const km = parseCaseNumber(command.km);

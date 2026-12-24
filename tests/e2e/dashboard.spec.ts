@@ -219,6 +219,53 @@ test("a deadline set in an order reaches the dashboard and the order list", asyn
     "Zajistit materiál: KVH hranoly",
   );
 });
+test("an e-mail settled without a reply leaves the dashboard and can be taken back", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const count = page.locator(".attention-count");
+  const settle = page.getByRole("button", {
+    name: "Vyřízeno: Poptávka – terasová prkna",
+  });
+  const back = page.getByRole("button", { name: "Vrátit zpět" });
+  await expect(count).toHaveText("3");
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await settle.click();
+    await expect(count).toHaveText("2");
+    await expect(settle).toHaveCount(0);
+    await expect(page.locator(".attention-undo")).toContainText(
+      "„Poptávka – terasová prkna“ je vyřízeno.",
+    );
+    await expect(back, "the keyboard continues here").toBeFocused();
+    await expect(page).toHaveTitle("Untangle | Pracovní prostor");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.keyboard.press("Enter");
+    await expect(count).toHaveText("3");
+    await expect(back).toHaveCount(0);
+  }
+  await settle.click();
+  await expect(count).toHaveText("2");
+  await expect(page.locator(".stage-mini strong").first()).toHaveText("2");
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/inbox?mail=demo-mail-1");
+  const state = page.locator(".mail-message-meta .mail-state");
+  await expect(state).toHaveText("Vyřízeno bez odpovědi");
+  await page.getByRole("button", { name: "Filtr", exact: true }).click();
+  const done = page.getByRole("group", { name: "Filtr: Vyřízení" });
+  await done.getByRole("button", { name: "Vyřízené", exact: true }).click();
+  await expect(page.locator(".mail-list-row")).toHaveCount(1);
+  await page.getByRole("button", { name: "Zrušit filtry" }).click();
+  await page.locator("h2", { hasText: "Zprávy" }).click();
+  await page.getByRole("button", { name: "Vrátit mezi nevyřízené" }).click();
+  await expect(state).toHaveText("Čeká na odpověď");
+  await expect(
+    page.getByRole("button", { name: "Vyřízeno bez odpovědi" }),
+  ).toBeVisible();
+  await page.goto("/");
+  await expect(count).toHaveText("3");
+});
 test("money, deadlines, a conversation and today's route lead to the right place", async ({
   page,
 }) => {

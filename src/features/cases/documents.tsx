@@ -6,6 +6,7 @@ import { useDemoRepository } from "@/demo/repository";
 import { caseTotals } from "@/domain/cases";
 import { offerContent } from "@/domain/offer";
 import { BillingCard } from "@/features/orders/billing";
+import { CompanyDocuments } from "@/features/settings/documents";
 import { downloadOffer } from "./offer-file";
 export function CaseDocuments({
   quoteId,
@@ -20,12 +21,12 @@ export function CaseDocuments({
   report,
   label,
 }: CaseViewProps) {
-  const { workspaceName } = useDemoRepository();
+  const { workspaceName, cloud } = useDemoRepository();
   return (
     <>
       {order && <BillingCard order={order} state={state} disabled={blocked} />}
       <Card>
-        <h3>Dokumenty a přílohy</h3>
+        <h3>{cloud ? "Nabídka" : "Dokumenty a přílohy"}</h3>
         <div className="case-row">
           <div>
             <strong>{quote.id} / Cenová nabídka</strong>
@@ -57,34 +58,41 @@ export function CaseDocuments({
             </div>
           </div>
         ))}
-        <form
-          className="case-document-form"
-          onSubmit={async (event) => {
-            event.preventDefault();
-            if (
-              await run(
-                { kind: "add-document", quoteId, name: documentName },
-                "Název dokumentu uložen.",
+        {/* Signed-in companies keep real files; the local sample only writes names down. */}
+        {!cloud && (
+          <form
+            className="case-document-form"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              if (
+                await run(
+                  { kind: "add-document", quoteId, name: documentName },
+                  "Název dokumentu uložen.",
+                )
               )
-            )
-              setDocumentName("");
-          }}
-        >
-          <label htmlFor="docName">Název přílohy nebo dokumentu</label>
-          <input
-            id="docName"
-            maxLength={120}
-            value={documentName}
-            onChange={(event) => setDocumentName(event.target.value)}
-            placeholder="Například specifikace-terasy.pdf"
-          />
-          <Button type="submit" disabled={blocked || !documentName.trim()}>
-            Přidat evidenci dokumentu
-          </Button>
-        </form>
+                setDocumentName("");
+            }}
+          >
+            <label htmlFor="docName">Název přílohy nebo dokumentu</label>
+            <input
+              id="docName"
+              maxLength={120}
+              value={documentName}
+              onChange={(event) => setDocumentName(event.target.value)}
+              placeholder="Například specifikace-terasy.pdf"
+            />
+            <Button type="submit" disabled={blocked || !documentName.trim()}>
+              Přidat evidenci dokumentu
+            </Button>
+          </form>
+        )}
         <p className="case-muted">
-          Ukládají se pouze názvy příloh. V nabídce nejsou nákupní ceny, marže
-          ani interní poznámky.
+          {cloud
+            ? "V nabídce nejsou nákupní ceny, marže ani interní poznámky."
+            : "Ukládají se pouze názvy příloh. V nabídce nejsou nákupní ceny, marže ani interní poznámky."}
+          {cloud &&
+            !order &&
+            " Soubory k zakázce přidáte, jakmile ji zákazník potvrdí."}
         </p>
         {!!quote.approvedRevisions?.length && (
           <div className="case-revisions">
@@ -98,6 +106,7 @@ export function CaseDocuments({
           </div>
         )}
       </Card>
+      {order?.id && <CompanyDocuments orderId={order.id} />}
     </>
   );
 }
