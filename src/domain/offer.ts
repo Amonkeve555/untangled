@@ -7,7 +7,8 @@ import { companyProfile, type CompanyProfile } from "./company";
 import { pragueDate, shiftDate } from "./dates";
 import {
   isAnswered,
-  isRealMailId,
+  isLiveId,
+  isWrittenInquiry,
   replySentAt,
   senderParts,
 } from "./mail-flags";
@@ -19,7 +20,7 @@ import { plainSubject } from "./mail-thread";
  * from a sample message only simulates it. Approving locks the prices of a version,
  * sending is a separate step (docs/OFFERS.md).
  */
-export const isRealOffer = (quote: DemoQuote) => isRealMailId(quote.mailId);
+export const isRealOffer = (quote: DemoQuote) => isLiveId(quote.mailId);
 
 /** How the current version left for the customer, or null when it has not. */
 export function offerSent(quote: DemoQuote) {
@@ -269,6 +270,24 @@ export function recordOffer(
         : item,
     ),
   };
+  // Nobody wrote the inquiry by e-mail: the offer opens a conversation in its mailbox.
+  if (isWrittenInquiry(mail)) {
+    const envelope = sent.via === "mail" ? replyEnvelope(state, mail.id) : null;
+    return envelope
+      ? {
+          ...state,
+          mails: state.mails.map((item) =>
+            item.id === mail.id
+              ? {
+                  ...item,
+                  mailboxId: envelope.mailboxId,
+                  recipientAddress: envelope.from,
+                }
+              : item,
+          ),
+        }
+      : state;
+  }
   return sent.via === "mail" && !isAnswered(mail)
     ? markReplySent(
         state,

@@ -1,5 +1,5 @@
 import type { DemoState } from "@/demo/schema";
-import { senderParts } from "./mail-flags";
+import { isWrittenInquiry, senderParts } from "./mail-flags";
 
 type Mail = DemoState["mails"][number];
 
@@ -17,9 +17,24 @@ export function plainSubject(subject: string) {
   return (kept && subject.replace(/\s+/g, " ").trim().slice(-kept)) || subject;
 }
 
-/** Same conversation: same mailbox, same counterpart and the same subject without Re:/Fwd:. */
+/** Subject of e-mails that answer an inquiry nobody sent by e-mail. */
+export const writtenSubject = (mail: Pick<Mail, "subject">) =>
+  `Cenová nabídka: ${mail.subject.trim()}`.slice(0, 400);
+
+/**
+ * Same conversation: same mailbox, same counterpart and the same subject without Re:/Fwd:.
+ * An inquiry written down by hand joins the replies to the offer sent for it.
+ */
 export function threadKey(mail: Mail) {
   const sender = senderParts(mail.from);
+  if (isWrittenInquiry(mail))
+    return mail.mailboxId && sender.address
+      ? [
+          mail.mailboxId,
+          sender.address.toLowerCase(),
+          normalizeSubject(writtenSubject(mail)),
+        ].join("\n")
+      : mail.id!;
   return [
     mail.mailboxId ?? mail.recipientAddress ?? "",
     (sender.address ?? sender.name).toLowerCase(),

@@ -12,6 +12,25 @@ import { offerSent } from "./offer";
 type Mail = DemoState["mails"][number];
 
 /** One conversation that waits for someone. */
+/**
+ * The calculation a message belongs to: its own, else one made from another message of the
+ * conversation that the customer has not confirmed yet. After the confirmation a new message
+ * may ask for something else, so it can start its own calculation.
+ */
+export function conversationQuote(state: DemoState, mailId: string) {
+  const source = (quote: DemoQuote) =>
+    quote.mailId ?? state.mails[quote.mail]?.id;
+  const thread = new Set(mailThread(state, mailId).map((mail) => mail.id));
+  return (
+    state.quotes.find((quote) => source(quote) === mailId) ??
+    state.quotes.findLast(
+      (quote) =>
+        quote.state !== "Zakázka potvrzena" && thread.has(source(quote)),
+    ) ??
+    null
+  );
+}
+
 export interface WaitingConversation {
   /** Messages that need someone, oldest first. */
   mails: Mail[];
@@ -57,7 +76,7 @@ const time = (value: string | null | undefined) => Date.parse(value ?? "") || 0;
  */
 export function lastContact(state: DemoState, quote: DemoQuote) {
   const sent = offerSent(quote);
-  const mailId = quote.mailId ?? state.mails[quote.mail ?? -1]?.id ?? "";
+  const mailId = quote.mailId ?? state.mails[quote.mail]?.id ?? "";
   return Math.max(
     0,
     time(sent?.at),

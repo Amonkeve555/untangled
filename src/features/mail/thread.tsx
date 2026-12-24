@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import type { DemoState } from "@/demo/schema";
-import { senderParts } from "@/domain/mail-flags";
+import { isWrittenInquiry, senderParts } from "@/domain/mail-flags";
 import { splitQuoted } from "@/domain/mail-thread";
 import type { SentOffer } from "@/domain/offer";
 
@@ -88,7 +88,8 @@ export function ThreadEntries({
               </details>
             </li>
           );
-        const sender = senderParts(entry.mail.from);
+        const sender = senderParts(entry.mail.from),
+          written = isWrittenInquiry(entry.mail);
         return entry.kind === "reply" ? (
           <li key={`${entry.mail.id}-reply`} className="mail-thread-item reply">
             <details>
@@ -112,12 +113,19 @@ export function ThreadEntries({
           <li key={entry.mail.id} className="mail-thread-item">
             <details>
               <summary>
-                <strong>{sender.name}</strong>
+                <strong>
+                  {sender.name}
+                  {written && ` · ${entry.mail.provider}`}
+                </strong>
                 <span>{when(entry.at)}</span>
                 <small>{splitQuoted(entry.mail.body).text.slice(0, 90)}</small>
               </summary>
-              <MailBody body={entry.mail.body} />
-              {onOpen && (
+              <MailBody
+                body={
+                  entry.mail.body || (written ? "Poptávka bez poznámky." : "")
+                }
+              />
+              {onOpen && !written && (
                 <button
                   type="button"
                   className="mail-quote-toggle"

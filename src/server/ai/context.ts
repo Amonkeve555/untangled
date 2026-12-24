@@ -7,6 +7,7 @@ import {
 } from "@/domain/dashboard";
 import { invoiceState, orderNet } from "@/domain/billing";
 import { pragueDate } from "@/domain/delivery-runs";
+import { inboxMails } from "@/domain/inbox";
 import { isAnswered } from "@/domain/mail-flags";
 import { offerStatus } from "@/domain/offer";
 
@@ -108,13 +109,15 @@ export function workspaceContext(state: DemoState, today = pragueDate()) {
       name: clip(supplier.name, 120),
       focus: clip(supplier.focus, 160),
     })),
-    mails: state.mails.slice(-30).map((mail) => ({
-      id: mail.id,
-      from: clip(mail.from, 120),
-      subject: clip(mail.subject, 160),
-      body: clip(mail.body, 400),
-      answered: isAnswered(mail),
-    })),
+    mails: inboxMails(state)
+      .slice(-30)
+      .map((mail) => ({
+        id: mail.id,
+        from: clip(mail.from, 120),
+        subject: clip(mail.subject, 160),
+        body: clip(mail.body, 400),
+        answered: isAnswered(mail),
+      })),
     deliveryStops: state.routeOrderIds?.length ?? state.route.length,
     deliveryKm: state.km,
   };

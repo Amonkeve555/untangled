@@ -14,6 +14,8 @@
 | Další na řadě (provoz)      | Stock below minimum with names, purchases to approve or receive, today's or the next dated delivery route                 | `operationsSummary` |
 | Průběh zakázek              | Counts per phase, linking to the pipeline                                                                                 | `dashboardSummary`  |
 
+**+ Nová poptávka** in the heading writes down a customer who called or came in (docs/CUSTOMERS.md).
+
 Both lists show `DASHBOARD_LIST_LIMIT` (5) rows and link to the inbox or the pipeline for the rest, so a connected mailbox cannot flood the dashboard.
 
 ## Figures

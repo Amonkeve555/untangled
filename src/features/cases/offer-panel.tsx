@@ -6,7 +6,8 @@ import { Button } from "@/components/ui";
 import { useDemoRepository } from "@/demo/repository";
 import { missingCompanyDetails } from "@/domain/company";
 import { pragueDate } from "@/domain/dates";
-import { replyEnvelope } from "@/domain/mail-sync";
+import { isWrittenInquiry } from "@/domain/mail-flags";
+import { replyAddress, replyEnvelope } from "@/domain/mail-sync";
 import { reminderDue } from "@/domain/next-step";
 import { offerContent, offerDay, offerSent } from "@/domain/offer";
 import { downloadOffer } from "./offer-file";
@@ -178,12 +179,21 @@ export function OfferPanel({
           </>
         )}
       </div>
-      {approved && !sent && !confirmed && !live && (
-        <p className="case-muted">
-          Z aplikace nabídka odejde, až bude připojená firemní schránka.{" "}
-          <Link href="/settings/mail">Připojit schránku ↗</Link>
-        </p>
-      )}
+      {approved &&
+        !sent &&
+        !confirmed &&
+        !live &&
+        (isWrittenInquiry(mail) && !replyAddress(mail) ? (
+          <p className="case-muted">
+            E-mail zákazníka tu chybí. Doplňte ho u poptávky v části Komunikace,
+            nebo nabídku předejte jinak.
+          </p>
+        ) : (
+          <p className="case-muted">
+            Z aplikace nabídka odejde, až bude připojená firemní schránka.{" "}
+            <Link href="/settings/mail">Připojit schránku ↗</Link>
+          </p>
+        ))}
     </div>
   );
 }

@@ -1,6 +1,6 @@
 {
   "name": "business-hub",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "private": true,
   "engines": {
     "node": "24.x"
@@ -11,7 +11,7 @@
     "start": "next start --hostname 127.0.0.1",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --import tsx --test tests/unit/*.test.ts",
+    "test": "node --no-wasm-code-gc --import tsx --test tests/unit/*.test.ts",
     "test:baseline": "node scripts/verify-baseline.mjs",
     "test:e2e": "playwright test",
     "format:check": "prettier --check src tests/e2e tests/cloud tests/unit scripts *.ts *.mjs package.json tsconfig.json",

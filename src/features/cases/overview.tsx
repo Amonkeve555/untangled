@@ -2,6 +2,7 @@
 import type { CaseViewProps } from "./types";
 import { Button, Card } from "@/components/ui";
 import { invoiceState } from "@/domain/billing";
+import { isWrittenInquiry } from "@/domain/mail-flags";
 import { offerStatus } from "@/domain/offer";
 export function CaseOverview({
   quoteId,
@@ -52,7 +53,10 @@ export function CaseOverview({
             <span className="history-dot" />
             <div>
               <strong>Poptávka přijata</strong>
-              <small>{mail.subject}</small>
+              <small>
+                {isWrittenInquiry(mail) && `${mail.provider} · `}
+                {mail.subject}
+              </small>
             </div>
           </li>
           {quote.events?.map((event, index) => (

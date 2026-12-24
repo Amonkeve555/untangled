@@ -83,6 +83,15 @@ export const isRealMailId = (id: string | undefined) =>
   !!id?.startsWith("imap-");
 /** Mail read from a connected mailbox (as opposed to fictional samples). */
 export const isRealMail = (mail: Mail) => isRealMailId(mail.id);
+/**
+ * An inquiry a person wrote down after a call or a visit (src/domain/inquiries.ts). It is
+ * kept with the messages, so calculations have one kind of source, but no mailbox has it.
+ */
+export const isWrittenInquiry = (mail: Pick<Mail, "id">) =>
+  /^(demo-)?manual-/.test(mail.id ?? "");
+/** Work for a real customer, received or written down, as opposed to the fictional samples. */
+export const isLiveId = (id: string | undefined) =>
+  isRealMailId(id) || !!id?.startsWith("manual-");
 
 /**
  * Not every real e-mail is an inquiry: it enters the pipeline only once someone marks it
@@ -113,7 +122,8 @@ export function isAnswered(mail: Mail) {
 
 /** Waiting for someone: unanswered samples; real mail when unread, an inquiry or marked to handle. */
 export function needsAttention(mail: Mail) {
-  if (isAnswered(mail) || isHandled(mail)) return false;
+  if (isAnswered(mail) || isHandled(mail) || isWrittenInquiry(mail))
+    return false;
   return isRealMail(mail)
     ? isUnread(mail) || isInquiry(mail) || mailPriority(mail) !== null
     : true;

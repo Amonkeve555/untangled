@@ -20,7 +20,10 @@ import {
   caseSteps,
   dashboardSummary,
 } from "../../src/domain/dashboard";
+import { conversationQuote, lastContact } from "../../src/domain/conversations";
 import { ensureDemoQuote } from "../../src/domain/inbox";
+import { createInquiry } from "../../src/domain/inquiries";
+import { mailThread } from "../../src/domain/mail-thread";
 import { isAnswered } from "../../src/domain/mail-flags";
 import {
   offerContent,
@@ -467,23 +470,48 @@ test("the customer's name can be corrected until the first approval", () => {
   );
 });
 
-test("the server sends exactly the reviewed offer, once per version", async () => {
-  const tenantId = "00000000-0000-4000-8000-0000000000a1";
+const tenantId = "00000000-0000-4000-8000-0000000000a1";
+/** The mail endpoint over a fake database, ledger and mail server. */
+function mailServer(initial: DemoState) {
   const key = randomBytes(32);
-  let state = run(saveCompanyProfile(company(), form), {
-    kind: "approve-quote",
-  });
-  let revision = 7,
-    role: "owner" | "operator" | "viewer" = "operator",
-    failure: Error | null = null,
-    saveFails = false;
-  const ledger: { id: number; mailId: string; hash: string; status: string }[] =
-    [];
-  const sent: {
-    envelope: Record<string, unknown>;
-    body: string;
-    files: { name: string; content: Buffer }[];
-  }[] = [];
+  const server = {
+    state: initial,
+    role: "operator" as "owner" | "operator" | "viewer",
+    failure: null as Error | null,
+    saveFails: false,
+    ledger: [] as {
+      id: number;
+      mailId: string;
+      hash: string;
+      status: string;
+    }[],
+    sent: [] as {
+      envelope: Record<string, unknown>;
+      body: string;
+      files: { name: string; content: Buffer }[];
+    }[],
+    async post(command: unknown) {
+      const response = await handleMailCommand(
+        new Request("https://app.example/api/mail", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "https://app.example",
+            host: "app.example",
+          },
+          body: JSON.stringify({
+            revision,
+            command,
+            scope: { tenantId, selectionVersion: 2 },
+          }),
+        }),
+        deps,
+      );
+      return { status: response.status, ...(await response.json()) };
+    },
+  };
+  let revision = 7;
+  const { ledger, sent } = server;
   const deps = {
     key,
     persistence: {
@@ -492,15 +520,15 @@ test("the server sends exactly the reviewed offer, once per version", async () =
         data: {
           tenantId,
           selectionVersion: 2,
-          role,
+          role: server.role,
           workspaceName: "Tesařství Zkouška",
           revision,
-          state,
+          state: server.state,
         },
       }),
       save: async (_revision: number, next: DemoState) => {
-        if (saveFails) return { revision: null, error: true };
-        state = demoSchema.parse(next);
+        if (server.saveFails) return { revision: null, error: true };
+        server.state = demoSchema.parse(next);
         return { revision: ++revision, error: false };
       },
     },
@@ -556,34 +584,23 @@ test("the server sends exactly the reviewed offer, once per version", async () =
         files: { name: string; content: Buffer }[],
       ) => {
         assert.equal(settings.password, "heslo");
-        if (failure) throw failure;
+        if (server.failure) throw server.failure;
         sent.push({ envelope, body, files });
         return { messageId: "<m1@example.invalid>", raw: Buffer.from("raw") };
       },
     },
     reader: { appendSent: async () => true },
   } as unknown as Parameters<typeof handleMailCommand>[1];
-  const post = async (command: unknown) => {
-    const response = await handleMailCommand(
-      new Request("https://app.example/api/mail", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          origin: "https://app.example",
-          host: "app.example",
-        },
-        body: JSON.stringify({
-          revision,
-          command,
-          scope: { tenantId, selectionVersion: 2 },
-        }),
-      }),
-      deps,
-    );
-    return { status: response.status, ...(await response.json()) };
-  };
+  return server;
+}
+
+test("the server sends exactly the reviewed offer, once per version", async () => {
+  const server = mailServer(
+    run(saveCompanyProfile(company(), form), { kind: "approve-quote" }),
+  );
+  const { ledger, sent, post } = server;
   const reviewed = async (version = 1) => {
-    const content = offerContent(state, "N-1001", "Tesařství Zkouška");
+    const content = offerContent(server.state, "N-1001", "Tesařství Zkouška");
     return {
       kind: "mail-offer",
       quoteId: "N-1001",
@@ -604,19 +621,19 @@ test("the server sends exactly the reviewed offer, once per version", async () =
     { quoteId: "N-9999" },
   ])
     assert.equal((await post({ ...command, ...change })).status, 400);
-  role = "viewer";
+  server.role = "viewer";
   assert.equal((await post(command)).status, 403);
-  role = "operator";
+  server.role = "operator";
   assert.equal(ledger.length, 0);
 
   // The server certainly refused: nothing is recorded and the person can try again.
-  failure = new MailSendError("Server odmítl adresáta.", "failed");
+  server.failure = new MailSendError("Server odmítl adresáta.", "failed");
   assert.match((await post(command)).error, /odmítl/);
-  assert.equal(state.quotes[0].offers, undefined);
+  assert.equal(server.state.quotes[0].offers, undefined);
   // Unknown outcome: no blind retry, only the owner says what happened.
-  failure = new MailSendError("Nevíme jistě.", "uncertain");
+  server.failure = new MailSendError("Nevíme jistě.", "uncertain");
   assert.match((await post(command)).error, /Nevíme/);
-  failure = null;
+  server.failure = null;
   assert.match((await post(command)).error, /potvrzený výsledek/);
   const resolve = {
     kind: "mail-offer-resolve",
@@ -625,15 +642,15 @@ test("the server sends exactly the reviewed offer, once per version", async () =
     outcome: "failed",
   };
   assert.equal((await post(resolve)).status, 400, "operators cannot resolve");
-  role = "owner";
+  server.role = "owner";
   assert.equal((await post(resolve)).status, 200);
   assert.equal(sent.length, 0);
 
   // It leaves, but saving it fails: the repeated request records it without sending again.
-  saveFails = true;
+  server.saveFails = true;
   assert.equal((await post(command)).status, 503);
   assert.equal(sent.length, 1);
-  saveFails = false;
+  server.saveFails = false;
   assert.match(
     (await post({ ...command, body: "Jiný text" })).error,
     /jiným textem/,
@@ -655,11 +672,15 @@ test("the server sends exactly the reviewed offer, once per version", async () =
   assert.match(text(sent[0].files[0].content), /24 538,80 Kč/);
   assert.equal(
     ledger.at(-1)!.mailId,
-    offerKey("N-1001", 1, state.quotes[0].approvedRevisions![0].approvedAt),
+    offerKey(
+      "N-1001",
+      1,
+      server.state.quotes[0].approvedRevisions![0].approvedAt,
+    ),
   );
   assert.match(ledger[0].mailId, /^notice-[0-9a-f]{40}$/);
-  assert.equal(offerSent(state.quotes[0])!.to, "jana@example.invalid");
-  assert.ok(isAnswered(state.mails[0]));
+  assert.equal(offerSent(server.state.quotes[0])!.to, "jana@example.invalid");
+  assert.ok(isAnswered(server.state.mails[0]));
   assert.match((await post(command)).error, /už zákazníkovi odešla/);
 
   // A reminder brings the same document under its own key, each one at most once.
@@ -669,14 +690,14 @@ test("the server sends exactly the reviewed offer, once per version", async () =
     (await post({ ...reminder, content: "0".repeat(64) })).error,
     /změnila/,
   );
-  failure = new MailSendError("Nevíme jistě.", "uncertain");
+  server.failure = new MailSendError("Nevíme jistě.", "uncertain");
   assert.match((await post(reminder)).error, /Nevíme/);
-  failure = null;
+  server.failure = null;
   assert.equal(
     (await post({ ...resolve, reminder: 1, outcome: "failed" })).status,
     200,
   );
-  assert.equal(offerSent(state.quotes[0])!.reminders, undefined);
+  assert.equal(offerSent(server.state.quotes[0])!.reminders, undefined);
   assert.equal((await post(reminder)).status, 200);
   assert.equal(sent.length, 2);
   assert.equal(sent[1].body, "Vyhovuje vám nabídka?");
@@ -684,23 +705,123 @@ test("the server sends exactly the reviewed offer, once per version", async () =
     [sent[1].files[0].name, text(sent[1].files[0].content)],
     [sent[0].files[0].name, text(sent[0].files[0].content)],
   );
-  const { approvedAt } = state.quotes[0].approvedRevisions![0];
+  const { approvedAt } = server.state.quotes[0].approvedRevisions![0];
   assert.equal(ledger.at(-1)!.mailId, offerKey("N-1001", 1, approvedAt, 1));
   assert.notEqual(
     offerKey("N-1001", 1, approvedAt, 1),
     offerKey("N-1001", 1, approvedAt),
   );
   assert.deepEqual(
-    offerSent(state.quotes[0])!.reminders!.map((item) => [item.to, item.body]),
+    offerSent(server.state.quotes[0])!.reminders!.map((item) => [
+      item.to,
+      item.body,
+    ]),
     [["jana@example.invalid", "Vyhovuje vám nabídka?"]],
   );
   assert.match((await post(reminder)).error, /změnila/);
   assert.equal(sent.length, 2);
 
   // The next version is a new message under its own key.
-  state = run(state, { kind: "revise" });
-  state = run(state, { kind: "approve-quote" }, "2026-12-28T09:00:00.000Z");
+  server.state = run(server.state, { kind: "revise" });
+  server.state = run(
+    server.state,
+    { kind: "approve-quote" },
+    "2026-12-28T09:00:00.000Z",
+  );
   assert.equal((await post(await reviewed(2))).status, 200);
   assert.equal(sent.length, 3);
   assert.equal(sent[2].files[0].name, "Nabidka-N-1001-revize-2.pdf");
+});
+
+test("an offer for an inquiry without an e-mail opens a conversation the reply joins", async () => {
+  let state = company();
+  const { state: added, quoteId } = createInquiry(
+    { ...state, quotes: [] },
+    {
+      channel: "Telefon",
+      customer: "Eva Černá",
+      phone: "777 111 222",
+      email: "eva@example.invalid",
+      subject: "Dubové schody",
+      place: "Brno",
+      note: "Schody do patra, 14 stupňů.",
+      mailboxId: "",
+    },
+    { id: "a1", sample: false, now: new Date("2026-12-10T08:00:00.000Z") },
+  );
+  state = applyCaseCommand(added, {
+    kind: "add-line",
+    quoteId,
+    productId: added.products![0].id,
+  });
+  state = applyCaseCommand(state, { kind: "approve-quote", quoteId }, day);
+  assert.equal(offerStatus(state.quotes[0]), "Nabídka schválena");
+  assert.equal(offerContent(state, quoteId, "").mark, "", "not a sample");
+
+  const server = mailServer(state);
+  const command = {
+    kind: "mail-offer",
+    quoteId,
+    version: 1,
+    to: "eva@example.invalid",
+    subject: "Cenová nabídka: Dubové schody",
+    body: "Dobrý den, nabídka je v příloze.",
+    content: await offerFingerprint(offerContent(state, quoteId, "Zkouška")),
+  };
+  assert.equal(
+    (await server.post({ ...command, subject: "Re: x" })).status,
+    400,
+  );
+  assert.equal(
+    (await server.post(command)).status,
+    400,
+    "another company name",
+  );
+  command.content = await offerFingerprint(
+    offerContent(state, quoteId, "Tesařství Zkouška"),
+  );
+  assert.equal((await server.post(command)).status, 200);
+  assert.deepEqual(server.sent[0].envelope, {
+    mailboxId: "mbx-1",
+    from: "poptavky@example.invalid",
+    to: "eva@example.invalid",
+    subject: "Cenová nabídka: Dubové schody",
+    fromName: "Poptávky",
+  });
+  state = server.state;
+  const inquiry = state.mails.at(-1)!;
+  assert.equal(inquiry.mailboxId, "mbx-1");
+  assert.equal(inquiry.body, "Schody do patra, 14 stupňů.");
+  assert.deepEqual(
+    sentOffers(state, [inquiry]).map((offer) => offer.title),
+    [`Nabídka ${quoteId}`],
+  );
+
+  // The customer answers from the same address: one conversation, one calculation.
+  const sentAt = Date.parse(state.quotes[0].offers![0].at);
+  const reply = {
+    ...state.mails[0],
+    id: `imap-${"d".repeat(40)}`,
+    from: "Eva Cerna <eva@example.invalid>",
+    subject: "Re: Cenová nabídka: Dubové schody",
+    body: "Děkuji, beru.",
+    read: false,
+    receivedAt: new Date(sentAt + 3_600_000).toISOString(),
+  };
+  state = demoSchema.parse({ ...state, mails: [...state.mails, reply] });
+  assert.deepEqual(
+    mailThread(state, reply.id).map((mail) => mail.id),
+    [inquiry.id, reply.id],
+  );
+  assert.equal(conversationQuote(state, reply.id)!.id, quoteId);
+  assert.equal(lastContact(state, state.quotes[0]), sentAt + 3_600_000);
+  assert.deepEqual(
+    attentionMails(state)
+      .filter((row) => row.id === reply.id)
+      .map((row) => [row.quoteId, row.count]),
+    [[quoteId, 1]],
+  );
+  // A confirmed calculation is closed, so the next message may start another one.
+  state = applyCaseCommand(state, { kind: "confirm", quoteId });
+  assert.equal(conversationQuote(state, reply.id), null);
 });

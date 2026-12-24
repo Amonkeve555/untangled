@@ -216,6 +216,12 @@
 .workspace-root .mail-sender small {
   font-size: 10px;
 }
+.workspace-root .mail-customer {
+  width: fit-content;
+  color: var(--accent);
+  font-size: 12px;
+  text-underline-offset: 3px;
+}
 .workspace-root .mail-body {
   font-size: 13px;
   line-height: 1.85;

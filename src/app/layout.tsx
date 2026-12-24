@@ -5,6 +5,7 @@ import "./wordmark.css";
 import "./dashboard.css";
 import "./inbox.css";
 import "./cases.css";
+import "./customers.css";
 import "./inventory.css";
 import "./purchases.css";
 import "./deliveries.css";

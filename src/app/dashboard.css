@@ -124,6 +124,20 @@
   color: var(--muted);
   font-size: 13px;
 }
+.workspace-root .heading-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.workspace-root a.heading-new {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 11px 17px;
+  white-space: nowrap;
+}
 .workspace-root a.heading-action {
   display: flex;
   align-items: center;

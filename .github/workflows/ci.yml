@@ -23,6 +23,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      # Node 24 crashes at random while it frees WebAssembly code of the test database,
+      # so the script turns that off (--no-wasm-code-gc).
       - run: npm test
       - run: npm run build
   browser:

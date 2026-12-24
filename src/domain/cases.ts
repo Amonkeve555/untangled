@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { demoSchema, type DemoQuote, type DemoState } from "@/demo/schema";
-import { isAnswered, isRealMail, isRealMailId } from "./mail-flags";
+import { isAnswered, isLiveId, isRealMail } from "./mail-flags";
 import { recordOffer, recordReminder } from "./offer";
 import { MAX_PROPOSED_LINES } from "./quote-proposal";
 import { caseTotals } from "./totals";
@@ -239,7 +239,7 @@ export function applyCaseCommand(
     ];
   };
   // Steps of a real offer are real, the same steps of a sample one are a demo.
-  const demo = isRealMailId(quote.mailId) ? "" : " (demo)";
+  const demo = isLiveId(quote.mailId) ? "" : " (demo)";
   const editable = [
     "customer",
     "edit-line",
