@@ -169,7 +169,7 @@ test("attention mail is ordered by urgency, newer first, with samples in stored 
 });
 
 test("case steps put actions before waiting and follow the delivery plan", async () => {
-  const { caseSteps, openCaseValue } =
+  const { caseSteps, dashboardFigures } =
     await import("../../src/domain/dashboard");
   const { normalizeCaseState } = await import("../../src/demo/case-adapter");
   const today = "2026-12-22";
@@ -186,7 +186,6 @@ test("case steps put actions before waiting and follow the delivery plan", async
       ["KVH hranoly", "Zajistit materiál", false],
     ],
   );
-  assert.equal(openCaseValue(caseSteps(demo, today)), null);
   const [first, second] = demo.routeOrderIds!;
   const run = (id: string, date: string, stops: string[]) => ({
     id: `run-${id}`,
@@ -263,12 +262,11 @@ test("case steps put actions before waiting and follow the delivery plan", async
     ],
   );
   assert.equal(quoted.at(-1)?.id, "N-2");
-  assert.equal(openCaseValue(quoted), "402");
   // A delivered case stays until it is invoiced and no longer counts as work in progress.
   const delivered = demoSchema.parse(completed);
   const open = caseSteps(delivered, today);
   assert.equal(open.find((step) => step.id === "N-1001")?.step, "Vyfakturovat");
-  assert.equal(openCaseValue(open), null);
+  assert.equal(dashboardFigures(delivered, today).invoices.net, "21120");
   delivered.orders.find((order) => order.quoteId === "N-1001")!.invoice = {
     date: today,
   };
@@ -287,7 +285,7 @@ test("operations summary names shortages and counts today's route and open purch
     delivery: {
       planned: 2,
       unscheduled: 2,
-      today: { runs: 0, stops: 0, done: 0 },
+      today: { runs: 0, stops: 0, done: 0, open: [] },
       next: null,
     },
     purchases: { proposed: 0, awaitingReceipt: 0 },
@@ -322,7 +320,11 @@ test("operations summary names shortages and counts today's route and open purch
     },
     today,
   );
-  assert.deepEqual(busy.delivery.today, { runs: 1, stops: 1, done: 1 });
+  assert.deepEqual(
+    busy.delivery.today,
+    { runs: 1, stops: 1, done: 1, open: [] },
+    "a finished route is not offered to the driver",
+  );
   assert.equal(busy.delivery.unscheduled, 0);
   assert.equal(busy.delivery.next?.date, "2026-12-24");
   assert.equal(busy.delivery.next?.stops, 1);

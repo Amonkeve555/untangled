@@ -2,6 +2,28 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.17.0 – 24. 12. 2026
+
+Přehled odpovídá na otázky, kolik peněz je v práci, co hoří a co vyfakturovat.
+
+### Nové
+
+- **Peníze a termíny nahoře.** Místo čtyř počtů je vidět, za kolik máte rozpracováno, kolik je v nabídkách u zákazníků, co je po termínu a co je k fakturaci. Každá karta otevře svůj seznam.
+- **Režim řidiče z Přehledu.** Když dnes jede trasa, řidič ji otevře jedním klepnutím.
+- **První kroky nové firmy.** Majitel nové firmy vidí čtyři kroky k první nabídce: údaje firmy, e-mail, zboží, kalkulace. Odškrtávají se samy a jdou skrýt.
+- **Seznam zakázek** umí zobrazit rozpracované zakázky a ty, které jsou po termínu nebo mají termín do 2 dnů.
+
+### Změněno
+
+- **Jedna konverzace, jeden řádek.** Když zákazník napíše třikrát, je na Přehledu jednou, s počtem zpráv a číslem kalkulace. Jedna odpověď nebo odeslaná nabídka vyřídí celou konverzaci.
+- Počty zásob, zastávek a otevřených případů zůstaly na Přehledu níž.
+
+### Opraveno
+
+- Doprava a rozvozy vlastní firmy se počítaly ze Sivic, dokud si firma nenastavila místo výjezdu. Teď se počítají z adresy firmy.
+
+Databáze se nemění, dá se vrátit na 0.16.0.
+
 ## 0.16.0 – 24. 12. 2026
 
 Hotová práce se neztratí bez faktury a samostatná zakázka má svou cenu.

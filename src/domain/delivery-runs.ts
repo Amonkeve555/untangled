@@ -498,7 +498,7 @@ export function applyRunCommand(
     case "run-depot": {
       const value = command.value.trim();
       const next = { ...state };
-      if (value && value !== deliveryOrigin) next.deliveryDepot = value;
+      if (value && value !== defaultDepot(state)) next.deliveryDepot = value;
       else delete next.deliveryDepot;
       return done(next);
     }
@@ -599,9 +599,12 @@ export function windowConflicts(run: DeliveryRun) {
   return conflicts;
 }
 
-/** Where the company's routes start by default (Settings → Rozvozy), else the demo yard. */
+/** Departure point nobody chose: the company's own address, else the demo yard. */
+export const defaultDepot = (state: DemoState) =>
+  state.companyProfile?.address?.trim().slice(0, 200) || deliveryOrigin;
+/** Where the company's routes start unless a route says otherwise (set in Rozvozy). */
 export const companyDepot = (state: DemoState) =>
-  state.deliveryDepot?.trim() || deliveryOrigin;
+  state.deliveryDepot?.trim() || defaultDepot(state);
 /** Departure point of one route: its own, else the company default. */
 export const runOrigin = (state: DemoState, run: DeliveryRun) =>
   run.origin?.trim() || companyDepot(state);

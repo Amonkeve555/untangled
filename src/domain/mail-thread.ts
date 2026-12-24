@@ -11,6 +11,12 @@ export function normalizeSubject(subject: string) {
   return value.replace(/\s+/g, " ").toLowerCase();
 }
 
+/** Subject without "Re:" and "Fwd:", with its original letters. */
+export function plainSubject(subject: string) {
+  const kept = normalizeSubject(subject).length;
+  return (kept && subject.replace(/\s+/g, " ").trim().slice(-kept)) || subject;
+}
+
 /** Same conversation: same mailbox, same counterpart and the same subject without Re:/Fwd:. */
 export function threadKey(mail: Mail) {
   const sender = senderParts(mail.from);
@@ -21,7 +27,8 @@ export function threadKey(mail: Mail) {
   ].join("\n");
 }
 
-const receivedTime = (mail: Mail) => {
+/** When the message arrived in milliseconds, 0 when it is unknown (samples). */
+export const receivedTime = (mail: Mail) => {
   const value = (mail as { receivedAt?: unknown }).receivedAt;
   return typeof value === "string" ? Date.parse(value) || 0 : 0;
 };

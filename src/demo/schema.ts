@@ -375,6 +375,8 @@ export const demoSchema = z
     manualStops: z.array(manualStopSchema).max(1000).optional(),
     vehicles: z.array(vehicleSchema).max(50).optional(),
     companyProfile: companyProfileSchema.optional(),
+    /** The owner hid the first steps card on the dashboard. */
+    firstStepsHidden: z.boolean().optional(),
     /** Company yard where delivery routes start and end by default. */
     deliveryDepot: z.string().trim().max(200).optional(),
     deliveryProofs: z.record(stopId, deliveryProofSchema).optional(),

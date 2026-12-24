@@ -1,6 +1,9 @@
 import { test, expect } from "@playwright/test";
+import { expectToday } from "../helpers/today";
 import AxeBuilder from "@axe-core/playwright";
 import completed from "../baseline/completed-workflow.json";
+import { normalizeCaseState } from "../../src/demo/case-adapter";
+import { createDemoState } from "../../src/demo/schema";
 const key = "businessHubV08Demo";
 for (const [width, height] of [
   [1440, 900],
@@ -11,12 +14,12 @@ for (const [width, height] of [
   test(`polished dashboard visual regression ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await expect(page.locator(".compact-kpis .metric")).toHaveText([
-      "3",
-      "6",
-      "2",
-      "2",
-    ]);
+    await expectToday(page, {
+      mails: 3,
+      open: 6,
+      lowStock: 2,
+      delivery: "Vybrané zastávky: 2",
+    });
     await page.mouse.move(0, 0);
     await expect(page).toHaveScreenshot(["polished", `${width}-overview.png`], {
       fullPage: true,
@@ -89,19 +92,19 @@ test("dashboard links preserve the migrated case workflow and return current cou
     .getByRole("link", { name: "Přehled", exact: true })
     .click();
   await expect(page).toHaveURL("http://127.0.0.1:3000/");
-  await expect(page.locator(".compact-kpis .metric")).toHaveText([
-    "2",
-    "5",
-    "2",
-    "2",
-  ]);
+  await expectToday(page, {
+    mails: 2,
+    open: 5,
+    lowStock: 2,
+    delivery: "Vybrané zastávky: 2",
+  });
   await page.reload();
-  await expect(page.locator(".compact-kpis .metric")).toHaveText([
-    "2",
-    "5",
-    "2",
-    "2",
-  ]);
+  await expectToday(page, {
+    mails: 2,
+    open: 5,
+    lowStock: 2,
+    delivery: "Vybrané zastávky: 2",
+  });
   expect(
     await page.evaluate(() => localStorage.getItem("businessHubV07")),
   ).toBeNull();
@@ -161,7 +164,7 @@ test("today view ranks urgent mail and shows next steps of cases, purchases and 
     page.getByRole("link", { name: /Otevřít první zprávu/ }),
   ).toHaveAttribute("href", "/inbox?mail=imap-test-2");
   await expect(
-    page.getByRole("link", { name: /2 další zprávy v e-mailech/ }),
+    page.getByRole("link", { name: /2 další konverzace v e-mailech/ }),
   ).toHaveAttribute("href", "/inbox");
   const steps = page.locator(".steps-card .attention-row");
   await expect(steps).toHaveText([
@@ -215,6 +218,93 @@ test("a deadline set in an order reaches the dashboard and the order list", asyn
   await expect(page.locator(".chat-answer").last()).toContainText(
     "Zajistit materiál: KVH hranoly",
   );
+});
+test("money, deadlines, a conversation and today's route lead to the right place", async ({
+  page,
+}) => {
+  const today = new Date().toLocaleDateString("en-CA", {
+    timeZone: "Europe/Prague",
+  });
+  const mail = (n: number, subject: string, day: string) => ({
+    id: `imap-pergola-${n}`,
+    from: "Karel Veselý <karel@example.invalid>",
+    provider: "Gmail",
+    subject,
+    body: "Dobrý den, jak to vypadá?",
+    draft: "",
+    receivedAt: `${day}T08:00:00.000Z`,
+    read: false,
+  });
+  const demo = normalizeCaseState(createDemoState());
+  const [first, second, third] = demo.orders;
+  const state = {
+    ...demo,
+    mails: [
+      ...demo.mails,
+      mail(1, "Pergola 4 × 3 m", "2026-01-05"),
+      mail(2, "Re: Pergola 4 × 3 m", "2026-01-06"),
+    ],
+    orders: [
+      { ...first, netPrice: "1250000.00" },
+      { ...second, netPrice: "42300.00", dueDate: "2026-01-02" },
+      { ...third, netPrice: "9450.50", status: "Dokončeno" },
+    ],
+    route: [],
+    routeOrderIds: [first.id],
+    deliveryRuns: [
+      {
+        id: "run-a",
+        date: today,
+        name: "Brno sever",
+        km: 0,
+        stops: [first.id],
+        driver: "Pepa",
+      },
+    ],
+  };
+  await page.goto("/");
+  await page.evaluate(
+    ({ key, state }) => localStorage.setItem(key, JSON.stringify(state)),
+    { key, state },
+  );
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.reload();
+    await expect(page.locator(".metric-card")).toContainText([
+      /Rozpracováno1\s292\s300 Kč2 zakázky/,
+      /Nabídky u zákazníků0 KčŽádná nečeká/,
+      /Po termínu1/,
+      /K fakturaci9\s451 Kč1 hotová zakázka/,
+    ]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+  const conversation = page
+    .locator(".attention-row")
+    .filter({ hasText: "Pergola 4 × 3 m" });
+  await expect(conversation).toHaveCount(1);
+  await expect(conversation).toContainText("2 zprávy");
+  await conversation.click();
+  await expect(page).toHaveURL("/inbox?mail=imap-pergola-2");
+
+  for (const [card, order] of [
+    ["Po termínu", second.name],
+    ["K fakturaci", third.name],
+  ]) {
+    await page.goto("/");
+    await page.locator(".metric-card").filter({ hasText: card }).click();
+    await expect(page.locator(".order-table-scroll tbody tr")).toHaveCount(1);
+    await expect(page.locator(".order-table-scroll tbody")).toContainText(
+      order,
+    );
+  }
+  await page.goto("/");
+  await page.getByRole("link", { name: /Dnes jede Brno sever · Pepa/ }).click();
+  await expect(page.locator("#driver-mode-title")).toContainText("Brno sever");
 });
 test("pipeline search, stage links, list and case deep links use the same snapshot", async ({
   page,

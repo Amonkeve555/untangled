@@ -30,8 +30,10 @@ import { DueDateCard } from "./due-date";
 import {
   orderSignature,
   ordersHref,
+  filterOrders,
+  isOrderView,
   orderStatuses,
-  TO_INVOICE_FILTER,
+  orderViews,
   type OrderCommand,
 } from "@/domain/orders";
 import {
@@ -108,9 +110,10 @@ function OrderList({ state }: { state: DemoState }) {
     router = useRouter(),
     params = useSearchParams();
   const [query, setQuery] = useState(""),
-    [filter, setFilter] = useState(
-      params.get("filter") === TO_INVOICE_FILTER ? TO_INVOICE_FILTER : "all",
-    ),
+    [filter, setFilter] = useState(() => {
+      const view = params.get("filter");
+      return isOrderView(view) ? view : "all";
+    }),
     [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<Fields>({
       name: "",
@@ -125,12 +128,8 @@ function OrderList({ state }: { state: DemoState }) {
     creating && !!(draft.name || draft.customer || draft.place || price),
   );
   const needle = query.trim().toLocaleLowerCase("cs");
-  const rows = state.orders.filter(
+  const rows = filterOrders(state.orders, filter, pragueDate()).filter(
     (order) =>
-      (filter === "all" ||
-        (filter === TO_INVOICE_FILTER
-          ? invoiceState(order) === "due"
-          : order.status === filter)) &&
       [
         order.number ?? "",
         order.id!,
@@ -289,10 +288,14 @@ function OrderList({ state }: { state: DemoState }) {
               onChange={(event) => setFilter(event.target.value)}
             >
               <option value="all">Všechny stavy</option>
+              {Object.entries(orderViews).map(([view, label]) => (
+                <option key={view} value={view}>
+                  {label}
+                </option>
+              ))}
               {orderStatuses.map((status) => (
                 <option key={status}>{status}</option>
               ))}
-              <option value={TO_INVOICE_FILTER}>K fakturaci</option>
             </select>
           </label>
         </div>

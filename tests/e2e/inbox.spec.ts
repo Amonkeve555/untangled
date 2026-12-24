@@ -84,14 +84,14 @@ test("drafts persist across selection and reload; approval updates the dashboard
     "pouze simulováno",
   );
   await page.goto("/");
-  await expect(page.locator(".compact-kpis .metric").first()).toHaveText("2");
+  await expect(page.locator(".attention-count")).toHaveText("2");
   await page.goto("/inbox?mail=demo-mail-1");
   await page.locator("#draft").fill("Změněná odpověď ke schválení.");
   await expect(
     page.getByRole("button", { name: "Schválit odpověď (demo)", exact: true }),
   ).toBeEnabled();
   await page.goto("/");
-  await expect(page.locator(".compact-kpis .metric").first()).toHaveText("3");
+  await expect(page.locator(".attention-count")).toHaveText("3");
 });
 test("quote handoff reuses one case and legacy email links return to React with edits preserved", async ({
   page,

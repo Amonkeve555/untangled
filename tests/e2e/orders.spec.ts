@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 
+import { expectToday } from "../helpers/today";
 import AxeBuilder from "@axe-core/playwright";
 import { createDemoState } from "../../src/demo/schema";
 import { normalizeCaseState } from "../../src/demo/case-adapter";
@@ -184,12 +185,12 @@ test("standalone creation, editing, preparation, delivery and dashboard/pipeline
   await page.getByRole("link", { name: /Fiktivní pergola/ }).click();
   await expect(page).toHaveURL(url);
   await page.goto("/");
-  await expect(page.locator(".compact-kpis .metric")).toHaveText([
-    "3",
-    "6",
-    "2",
-    "2",
-  ]);
+  await expectToday(page, {
+    mails: 3,
+    open: 6,
+    lowStock: 2,
+    delivery: "Vybrané zastávky: 2",
+  });
 });
 test("stable links, quoted orders, filters, empty and missing records", async ({
   page,

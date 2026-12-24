@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { expectToday } from "../helpers/today";
 import AxeBuilder from "@axe-core/playwright";
 import { createDemoState } from "../../src/demo/schema";
 import { ensureDemoQuote } from "../../src/domain/inbox";
@@ -201,12 +202,12 @@ test("full case workflow, documents and pipeline share one saved state", async (
     page.getByRole("link", { name: /N-1001/ }).first(),
   ).toBeVisible();
   await page.goto("/");
-  await expect(page.locator(".compact-kpis .metric")).toHaveText([
-    "2",
-    "5",
-    "2",
-    "2",
-  ]);
+  await expectToday(page, {
+    mails: 2,
+    open: 5,
+    lowStock: 2,
+    delivery: "Vybrané zastávky: 2",
+  });
   const state = await page.evaluate(
     (key) => JSON.parse(localStorage.getItem(key)!),
     key,

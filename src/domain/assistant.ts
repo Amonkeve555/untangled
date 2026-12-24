@@ -1,6 +1,7 @@
 import { demoSchema, type DemoState } from "@/demo/schema";
 import { z } from "zod";
 import { pragueDate } from "@/domain/delivery-runs";
+import { counted } from "@/domain/czech";
 import { dayCount } from "@/domain/next-step";
 import { orderNet, ordersToInvoice } from "@/domain/billing";
 import {
@@ -29,10 +30,15 @@ function listed(title: string, items: string[], empty: string) {
   ].join("\n");
 }
 const mailItems = (state: DemoState, today: string) =>
-  attentionMails(state, today).map(
-    (mail) =>
-      `${mail.sender} – ${mail.subject}${mail.days ? ` (čeká ${dayCount(mail.days)})` : ""}`,
-  );
+  attentionMails(state, today).map((mail) => {
+    const details = [
+      ...(mail.count > 1
+        ? [counted(mail.count, "zpráva", "zprávy", "zpráv")]
+        : []),
+      ...(mail.days ? [`čeká ${dayCount(mail.days)}`] : []),
+    ];
+    return `${mail.sender} – ${mail.subject}${details.length ? ` (${details.join(", ")})` : ""}`;
+  });
 function invoiceAnswer(state: DemoState) {
   const { orders, net, unpriced } = ordersToInvoice(state);
   const list = listed(

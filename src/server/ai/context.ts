@@ -53,6 +53,8 @@ export function workspaceContext(state: DemoState, today = pragueDate()) {
           priority: mail.priority ?? undefined,
           unread: mail.unread,
           inquiry: mail.inquiry,
+          messages: mail.count,
+          quoteId: mail.quoteId ?? undefined,
           waitingDays: mail.days ?? undefined,
         })),
       nextSteps: caseSteps(state, today)

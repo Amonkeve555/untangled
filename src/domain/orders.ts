@@ -6,13 +6,41 @@ import {
   normalizeCaseState,
   orderIsPlanned,
 } from "@/demo/case-adapter";
-import { invoiceLabel, parseOrderPrice } from "./billing";
+import { invoiceLabel, invoiceState, parseOrderPrice } from "./billing";
+import { DUE_SOON_DAYS, dueInfo } from "./next-step";
 import { formatMoney } from "./totals";
 export const ordersHref = (id?: string) =>
   `/orders${id ? `/${encodeURIComponent(id)}` : ""}`;
-/** The order list showing only delivered orders without an invoice. */
-export const TO_INVOICE_FILTER = "invoice";
-export const toInvoiceHref = `/orders?filter=${TO_INVOICE_FILTER}`;
+/** Views of the order list beyond the plain states; the dashboard figures link to them. */
+export const orderViews = {
+  open: "Rozpracované",
+  due: "Po termínu a do 2 dnů",
+  invoice: "K fakturaci",
+} as const;
+export type OrderView = keyof typeof orderViews;
+export const isOrderView = (value: string | null): value is OrderView =>
+  value !== null && Object.hasOwn(orderViews, value);
+export const orderViewHref = (view: OrderView) => `/orders?filter=${view}`;
+/** The orders of a view or of one state; closest deadlines lead the deadline view. */
+export function filterOrders(
+  orders: DemoState["orders"],
+  filter: string,
+  today: string,
+) {
+  if (filter === "all") return orders;
+  if (filter === "invoice")
+    return orders.filter((order) => invoiceState(order) === "due");
+  if (filter === "open")
+    return orders.filter((order) => order.status !== "Dokončeno");
+  if (filter === "due") {
+    const days = (order: DemoState["orders"][number]) =>
+      dueInfo(order, today)?.days ?? Infinity;
+    return orders
+      .filter((order) => days(order) <= DUE_SOON_DAYS)
+      .sort((a, b) => days(a) - days(b));
+  }
+  return orders.filter((order) => order.status === filter);
+}
 export const orderStatuses = [
   "Přijato",
   "Čeká na sklad",

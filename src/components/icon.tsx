@@ -1,5 +1,6 @@
 import fixtures from "@/demo/fixtures.json";
-export function Icon({ index }: { index: number }) {
+/** Icon of a workspace section by its position, or any other outline by its path. */
+export function Icon({ index = 0, path }: { index?: number; path?: string }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -10,7 +11,7 @@ export function Icon({ index }: { index: number }) {
       strokeLinejoin="round"
       aria-hidden="true"
     >
-      <path d={fixtures.paths[index] ?? fixtures.paths[0]} />
+      <path d={path ?? fixtures.paths[index] ?? fixtures.paths[0]} />
     </svg>
   );
 }
