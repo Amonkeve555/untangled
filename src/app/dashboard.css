@@ -503,6 +503,9 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.workspace-root .billing-card form {
+  max-width: 440px;
+}
 .workspace-root .billing-card form + form,
 .workspace-root .billing-card p + form {
   margin-top: 16px;

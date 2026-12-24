@@ -319,10 +319,9 @@ function OrderList({ state }: { state: DemoState }) {
                   <td>
                     <Link href={orderHref(state, order.id!)}>{order.name}</Link>
                     <small>
-                      {order.number ?? order.id} ·{" "}
                       {order.quoteId
                         ? `Nabídka ${order.quoteId}`
-                        : "Samostatná zakázka"}
+                        : `${order.number ?? order.id} · Samostatná zakázka`}
                     </small>
                   </td>
                   <td>

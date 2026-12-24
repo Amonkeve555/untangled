@@ -22,7 +22,7 @@ React uses `executeOrder`; cloud mode POSTs to `/api/orders` with session/origin
 
 `/prototype?view=orders` redirects to `/orders`; old numeric deep links become `/orders?legacyIndex=…`, where the current authenticated/local snapshot resolves the index once to a stable order/case URL. Invalid indexes show an unavailable warning. All normal business navigation now targets React. The original source, route adapter, cloud bridge and production packaging are retained for the separately reviewed retirement step; `index.html` remains byte-for-byte unchanged.
 
-Standalone orders remain unpriced records without typed material lines, reservations, automatic purchasing or linked email/quote inference. They do not consume stock or create supplier commitments. Manual distance/routing remains separate from quote transport. No actual provider, customer data, email, purchase, map or paid AI action is used. Current whole-snapshot Supabase storage and the older snapshot RPC remain temporary demo debt; command checks alone do not turn this into production workflow/approval enforcement.
+Standalone orders carry an optional agreed price (docs/BILLING.md) but no typed material lines, reservations, automatic purchasing or linked email/quote inference. They do not consume stock or create supplier commitments. Manual distance/routing remains separate from quote transport. No actual provider, customer data, email, purchase, map or paid AI action is used. Current whole-snapshot Supabase storage and the older snapshot RPC remain temporary demo debt; command checks alone do not turn this into production workflow/approval enforcement.
 
 ## Verification
 
