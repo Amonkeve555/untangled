@@ -214,9 +214,32 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
   await page.getByLabel("IČO", { exact: true }).fill("12345679");
   await page.getByRole("button", { name: "Uložit údaje" }).click();
   await expect(page.locator(".settings-notice")).toContainText("uložené");
+  await page.getByLabel("Soubor s logem").setInputFiles({
+    name: "logo.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAACgAAAAUCAYAAAD/Rn+7AAAAQElEQVR4XmNgGAWjYGABI7r1/zP1/pPiJMbplzDMoCZgoqZhtACjDqQUjIYgpWA0BCkFoyFIKRgNwVEwCoY6AABVSAQYZs7khAAAAABJRU5ErkJggg==",
+      "base64",
+    ),
+  });
+  await expect(page.getByRole("img", { name: "Logo firmy" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   await page.goto("/cases/N-1001?section=calculation");
+  // A discount changes every total and goes away as easily.
+  const discount = page.getByLabel("Sleva", { exact: true });
+  await discount.fill("10");
+  await expect(page.locator(".case-discount")).toContainText(
+    "−1\u00a0540 Kč z 15\u00a0400 Kč",
+  );
+  await expect(page.locator(".case-totals")).toContainText("13\u00a0860 Kč");
+  await page.getByLabel("Jednotka slevy").selectOption("Kč bez DPH");
+  await expect(page.locator(".case-totals")).toContainText("15\u00a0390 Kč");
+  expect((await workspace(page)).state.quotes[0].discounts).toEqual([
+    { version: 1, kind: "amount", value: "10" },
+  ]);
+  await discount.fill("");
+  await expect(page.locator(".case-totals")).toContainText("15\u00a0400 Kč");
   await page.getByLabel("Zákazník na nabídce").fill("Dvořáková s.r.o.");
   await expect(page.locator(".case-save-state")).toContainText("Uloženo");
   await page
@@ -228,7 +251,9 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
   await page.getByRole("button", { name: "Stáhnout PDF", exact: true }).click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("Nabidka-N-1001.pdf");
-  const printed = pdfPages(await readFile(await file.path())).flat();
+  const pdf = await readFile(await file.path());
+  expect(pdf.toString("latin1"), "the logo is on the offer").toContain("/Im1");
+  const printed = pdfPages(pdf).flat();
   for (const line of [
     "Tesařství Zkouška",
     "IČO 12345679",

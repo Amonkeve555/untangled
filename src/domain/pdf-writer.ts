@@ -1,8 +1,9 @@
+import { jpegInfo } from "./logo";
 import fonts from "./pdf-fonts.json";
 
 /**
- * A small PDF writer for printed documents: A4 pages with text, lines and boxes in the
- * workspace font. The same input always gives the same bytes, in the browser and on the
+ * A small PDF writer for printed documents: A4 pages with text, lines, boxes and JPEG
+ * pictures, in the workspace font. The same input always gives the same bytes, in the browser and on the
  * server. Positions are in points from the top left corner of the page.
  *
  * `pdf-fonts.json` comes from `scripts/build-pdf-fonts.py`: the Manrope font (SIL Open Font
@@ -60,6 +61,7 @@ export class PdfWriter {
     regular: new Map(),
     bold: new Map(),
   };
+  private images: Uint8Array[] = [];
   constructor(
     private properties: { title: string; author: string; created: Date },
   ) {}
@@ -154,6 +156,13 @@ export class PdfWriter {
       `${color.map(number).join(" ")} rg ${number(x)} ${number(PAGE.height - y - height)} ${number(width)} ${number(height)} re f`,
     );
   }
+  /** A JPEG with its top left corner at `x`, `y`. The file goes into the document as it is. */
+  image(jpeg: Uint8Array, x: number, y: number, width: number, height: number) {
+    this.images.push(jpeg);
+    this.draw(
+      `q ${number(width)} 0 0 ${number(height)} ${number(x)} ${number(PAGE.height - y - height)} cm /Im${this.images.length} Do Q`,
+    );
+  }
   toBytes(): Uint8Array<ArrayBuffer> {
     const parts: Uint8Array[] = [];
     const offsets: number[] = [];
@@ -176,9 +185,11 @@ export class PdfWriter {
     const names = (Object.keys(fonts) as PdfFont[]).filter(
       (name) => this.used[name].size,
     );
-    // Fixed numbers: 1 catalogue, 2 page tree, 3 properties, then five per font, two per page.
+    // Fixed numbers: 1 catalogue, 2 page tree, 3 properties, then five per font, two per page
+    // and one per picture.
     const fontId = (name: PdfFont) => 4 + names.indexOf(name) * 5;
     const pageId = (index: number) => 4 + names.length * 5 + index * 2;
+    const imageId = (index: number) => pageId(this.pages.length) + index;
     write("%PDF-1.7\n%\u00e2\u00e3\u00cf\u00d3\n");
     object(1, "<< /Type /Catalog /Pages 2 0 R /Lang (cs-CZ) >>");
     object(
@@ -237,7 +248,10 @@ export class PdfWriter {
       );
       object(id + 4, `<< /Length ${unicode.length} >>`, unicode);
     }
-    const resources = `<< /Font << ${names.map((name) => `/${name} ${fontId(name)} 0 R`).join(" ")} >> >>`;
+    const pictures = this.images.length
+      ? ` /XObject << ${this.images.map((_, index) => `/Im${index + 1} ${imageId(index)} 0 R`).join(" ")} >>`
+      : "";
+    const resources = `<< /Font << ${names.map((name) => `/${name} ${fontId(name)} 0 R`).join(" ")} >>${pictures} >>`;
     this.pages.forEach((page, index) => {
       const content = latin(page.join("\n"));
       object(
@@ -245,6 +259,14 @@ export class PdfWriter {
         `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.width} ${PAGE.height}] /Resources ${resources} /Contents ${pageId(index) + 1} 0 R >>`,
       );
       object(pageId(index) + 1, `<< /Length ${content.length} >>`, content);
+    });
+    this.images.forEach((file, index) => {
+      const { width, height, gray } = jpegInfo(file)!;
+      object(
+        imageId(index),
+        `<< /Type /XObject /Subtype /Image /Width ${width} /Height ${height} /ColorSpace /${gray ? "DeviceGray" : "DeviceRGB"} /BitsPerComponent 8 /Filter /DCTDecode /Length ${file.length} >>`,
+        file,
+      );
     });
     const start = length;
     const count = offsets.length;

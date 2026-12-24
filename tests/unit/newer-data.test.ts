@@ -1,12 +1,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createDemoState, demoSchema } from "../../src/demo/schema";
-import { applyCaseCommand } from "../../src/domain/cases";
+import { getProducts } from "../../src/demo/case-adapter";
+import {
+  applyCaseCommand,
+  caseShortages,
+  caseTotals,
+} from "../../src/domain/cases";
 import { ensureDemoQuote } from "../../src/domain/inbox";
+import { offerContent } from "../../src/domain/offer";
+import { offerPdf } from "../../src/domain/offer-pdf";
 import {
   fromBusinessRecords,
   toBusinessRecords,
 } from "../../src/server/business/records";
+import {
+  fromSupplyRecords,
+  toSupplyRecords,
+} from "../../src/server/business/supply-records";
+import { pdfPages } from "../helpers/pdf-text";
 
 /**
  * There are no backups, so rolling the application back must not lose data: a version
@@ -46,4 +58,62 @@ test("fields written by a newer version survive loading, editing and saving", ()
   assert.deepEqual(saved.quotes[0].futureQuote, added);
   for (const line of saved.quotes[0].lines)
     assert.deepEqual(line.futureLine, added);
+});
+
+/** 0.23.0 brings work in the price list and other VAT rates; this version must read them. */
+test("work priced per hour and other VAT rates of the next version load and count", () => {
+  const labour = {
+    id: "work-1",
+    name: "Montáž",
+    unit: "hod",
+    price: 600,
+    cost: 350,
+    stock: null,
+    service: true,
+    supplier: "",
+  };
+  const line = { productId: "work-1", qty: 10, price: 600, cost: 350 };
+  const base = ensureDemoQuote(createDemoState(), "demo-mail-1").state;
+  const stored = demoSchema.parse({
+    ...base,
+    products: [...getProducts(), labour],
+    quotes: base.quotes.map((quote) => ({
+      ...quote,
+      state: "Nabídka odeslána",
+      taxRate: "0.12",
+      lines: [line],
+      approvedRevisions: [
+        {
+          version: 1,
+          place: quote.place,
+          lines: [line],
+          currency: "CZK",
+          taxRate: "0.12",
+          rounding: "line-half-up-2",
+          approvedAt: "2026-12-24T09:00:00.000Z",
+          simulation: true,
+        },
+      ],
+    })),
+  });
+  const loaded = fromSupplyRecords(
+    JSON.parse(JSON.stringify(toSupplyRecords(stored))),
+  );
+  assert.deepEqual(loaded.products!.at(-1), labour);
+  const [quote] = loaded.quotes;
+  assert.deepEqual(
+    [quote.taxRate, quote.approvedRevisions![0].taxRate],
+    ["0.12", "0.12"],
+  );
+  assert.deepEqual(
+    [caseTotals(quote).vat, caseTotals(quote).gross],
+    ["720.00", "6720.00"],
+  );
+  assert.deepEqual(caseShortages(loaded, quote), ["0"], "work has no stock");
+  assert.equal(offerContent(loaded, "N-1001", "").vat, "720.00");
+  assert.ok(
+    pdfPages(offerPdf(offerContent(loaded, "N-1001", "")))
+      .flat()
+      .includes("DPH 12 %"),
+  );
 });

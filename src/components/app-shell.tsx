@@ -23,7 +23,7 @@ const pageCopy = {
   company: [
     "NASTAVENÍ / FIRMA",
     "Údaje firmy",
-    "Název, IČO a kontakty na vašich nabídkách.",
+    "Logo, název, IČO a kontakty na vašich nabídkách.",
   ],
   news: [
     "NASTAVENÍ / VERZE",

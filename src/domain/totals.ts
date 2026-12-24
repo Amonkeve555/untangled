@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import type { DemoQuote } from "@/demo/schema";
+import { vatRates, type DemoQuote } from "@/demo/schema";
 
 const ExactDecimal = Decimal.clone({ precision: 40 });
 const money = (value: Decimal.Value) =>
@@ -22,23 +22,56 @@ export function formatWholeMoney(value: Decimal.Value) {
     ? `${amount.div(1_000_000).toFixed(1).replace(".", ",")} mil. Kč`
     : formatMoney(amount.toFixed(0, Decimal.ROUND_HALF_UP));
 }
+type Priced = Pick<DemoQuote, "lines" | "version" | "discounts" | "taxRate">;
+/** VAT rate of a calculation or of an approved revision. */
+export const vatRate = (quote: Pick<DemoQuote, "taxRate">) =>
+  vatRates.find((rate) => rate === quote.taxRate) ?? vatRates[0];
+export const vatLabel = (rate: string) =>
+  `DPH ${new Decimal(rate).times(100).toString()} %`;
+/**
+ * Discount of the current version. Every version keeps its own, so a later change never
+ * touches the price of an approved one.
+ */
+export const discountOf = (quote: Pick<DemoQuote, "version" | "discounts">) =>
+  quote.discounts?.find((item) => item.version === (quote.version ?? 1)) ??
+  null;
+/** "Sleva 10 %", or only "Sleva" when it is an amount. */
+export const discountLabel = (discount: { kind: string; value: string }) =>
+  discount.kind === "percent"
+    ? `Sleva ${discount.value.replace(".", ",")} %`
+    : "Sleva";
+
 /** Value of a calculation without VAT. */
-export const quoteNet = (quote: Pick<DemoQuote, "lines">) =>
+export const quoteNet = (quote: Priced) =>
   new Decimal(caseTotals(quote).net).toString();
-/** Policy: round each line to CZK cents, then calculate document VAT on the line sum. */
-export function caseTotals(quote: Pick<DemoQuote, "lines">) {
-  const net = quote.lines.reduce(
+/**
+ * Policy: round each line to CZK cents, take the discount off their sum (never more than
+ * the sum), then calculate document VAT on what is left.
+ */
+export function caseTotals(quote: Priced) {
+  const subtotal = quote.lines.reduce(
     (sum, line) =>
       sum.plus(money(new ExactDecimal(line.qty).times(line.price))),
     new ExactDecimal(0),
   );
+  const rule = discountOf(quote);
+  const discount = ExactDecimal.min(
+    subtotal,
+    rule?.kind === "percent"
+      ? money(subtotal.times(rule.value).div(100))
+      : money(rule?.kind === "amount" ? rule.value : 0),
+  );
+  const net = subtotal.minus(discount);
   const cost = quote.lines.reduce(
     (sum, line) => sum.plus(money(new ExactDecimal(line.qty).times(line.cost))),
     new ExactDecimal(0),
   );
-  const vat = money(net.times("0.21"));
+  const vat = money(net.times(vatRate(quote)));
   const profit = net.minus(cost);
   return {
+    /** Sum of the lines before the discount. */
+    subtotal: subtotal.toFixed(2),
+    discount: discount.toFixed(2),
     net: net.toFixed(2),
     cost: cost.toFixed(2),
     vat: vat.toFixed(2),

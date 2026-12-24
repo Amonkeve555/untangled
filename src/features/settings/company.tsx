@@ -8,8 +8,10 @@ import {
   saveCompanyProfile,
   type CompanyForm,
 } from "@/domain/company";
+import { logoData } from "@/domain/logo";
 import { sampleOffer } from "@/domain/offer";
 import { downloadOffer } from "@/features/cases/offer-file";
+import { CompanyLogo } from "./company-logo";
 
 const fields = [
   ["name", "Název firmy", 200, "text", "organization"],
@@ -74,6 +76,7 @@ export function CompanySettings() {
         </Link>
       </div>
       <Card>
+        <CompanyLogo />
         <form
           className="purchase-form company-form"
           onSubmit={(event) => {
@@ -123,10 +126,16 @@ export function CompanySettings() {
               <Button
                 onClick={() =>
                   void downloadOffer(
-                    sampleOffer({
-                      ...form,
-                      offerDays: Number(form.offerDays) || profile.offerDays,
-                    }),
+                    sampleOffer(
+                      {
+                        ...form,
+                        offerDays: Number(form.offerDays) || profile.offerDays,
+                      },
+                      logoData(
+                        repository.state,
+                        repository.state.companyProfile?.logoId,
+                      ),
+                    ),
                   ).catch(() =>
                     setError("Vzor se nepodařilo připravit. Zkuste to znovu."),
                   )

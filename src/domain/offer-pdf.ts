@@ -1,5 +1,7 @@
+import { base64Bytes, jpegInfo } from "./logo";
 import { offerDay, type OfferContent } from "./offer";
 import { PAGE, PdfWriter, type PdfColor } from "./pdf-writer";
+import { vatLabel } from "./totals";
 
 const INK: PdfColor = [0.11, 0.11, 0.12],
   MUTED: PdfColor = [0.38, 0.38, 0.41],
@@ -9,6 +11,8 @@ const INK: PdfColor = [0.11, 0.11, 0.12],
 const LEFT = 48,
   RIGHT = PAGE.width - 48,
   BOTTOM = PAGE.height - 64;
+/** Largest printed size of the logo. */
+const LOGO = { width: 150, height: 52 };
 /** Right edges of the number columns; the item name takes what is left of them. */
 const COLUMNS = { quantity: 348, price: 440, net: RIGHT - 8 };
 
@@ -40,6 +44,13 @@ export function offerPdf(content: OfferContent) {
       color: MARK,
     });
     y = 78;
+  }
+  const picture = content.logo ? base64Bytes(content.logo) : null;
+  const size = picture && jpegInfo(picture);
+  if (size) {
+    const scale = Math.min(LOGO.width / size.width, LOGO.height / size.height);
+    pdf.image(picture, LEFT, y - 18, size.width * scale, size.height * scale);
+    y += size.height * scale + 16;
   }
   const top = y;
   pdf.text(title, LEFT, y + 4, { font: "bold", size: 20, color: INK });
@@ -153,7 +164,7 @@ export function offerPdf(content: OfferContent) {
     pdf.line(LEFT, y, RIGHT, y, { color: RULE });
   }
 
-  room(96);
+  room(content.discount ? 128 : 96);
   y += 24;
   const sum = (text: string, value: string, strong = false) => {
     const style = {
@@ -165,8 +176,12 @@ export function offerPdf(content: OfferContent) {
     pdf.text(money(value), COLUMNS.net, y, { ...style, align: "right" });
     y += strong ? 22 : 16;
   };
+  if (content.discount) {
+    sum("Cena před slevou", content.discount.subtotal);
+    sum(content.discount.label, `-${content.discount.amount}`);
+  }
   sum("Celkem bez DPH", content.net);
-  sum("DPH 21 %", content.vat);
+  sum(vatLabel(content.vatRate), content.vat);
   pdf.line(COLUMNS.price - 96, y - 7, RIGHT, y - 7, { color: RULE });
   y += 10;
   sum("Celkem s DPH", content.gross, true);

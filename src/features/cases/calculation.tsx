@@ -1,6 +1,7 @@
 "use client";
 import { AddressInput } from "@/components/address-input";
 import Link from "next/link";
+import { useState } from "react";
 import { inventoryHref } from "@/domain/inventory";
 import { AiLines } from "./ai-lines";
 import { OfferPanel } from "./offer-panel";
@@ -9,9 +10,68 @@ import { Button, Card } from "@/components/ui";
 import { getProducts, lineProduct } from "@/demo/case-adapter";
 import { formatMoney } from "@/domain/dashboard";
 import { transportProduct } from "@/domain/cases";
+import { discountOf, vatLabel, vatRate } from "@/domain/totals";
 import { isRealOffer } from "@/domain/offer";
 import { TransportEstimate } from "./transport-estimate";
 import { companyDepot } from "@/domain/delivery-runs";
+/** Discount on the whole calculation, in percent or in crowns without VAT. */
+function DiscountField({
+  quoteId,
+  quote,
+  totals,
+  locked,
+  drafts,
+  errors,
+  field,
+}: CaseViewProps) {
+  const saved = discountOf(quote);
+  const [chosen, setChosen] = useState<"percent" | "amount" | null>(null);
+  const unit = chosen ?? (saved?.kind === "amount" ? "amount" : "percent");
+  const value = drafts.discount ?? saved?.value.replace(".", ",") ?? "";
+  if (locked && !saved) return null;
+  const change = (nextUnit: typeof unit, nextValue: string) => {
+    setChosen(nextUnit);
+    // Without any number there is nothing to save, only the unit changed.
+    if (nextValue || value)
+      void field("discount", nextValue, {
+        kind: "discount",
+        quoteId,
+        unit: nextUnit,
+        value: nextValue,
+      });
+  };
+  return (
+    <div className="case-discount">
+      <label htmlFor="qdiscount">Sleva</label>
+      <input
+        id="qdiscount"
+        inputMode="decimal"
+        maxLength={30}
+        placeholder="0"
+        disabled={locked}
+        value={value}
+        aria-invalid={!!errors.discount}
+        onChange={(event) => change(unit, event.target.value)}
+      />
+      <select
+        aria-label="Jednotka slevy"
+        disabled={locked}
+        value={unit}
+        onChange={(event) =>
+          change(event.target.value === "amount" ? "amount" : "percent", value)
+        }
+      >
+        <option value="percent">%</option>
+        <option value="amount">Kč bez DPH</option>
+      </select>
+      {saved && (
+        <span>
+          −{formatMoney(totals.discount)} z {formatMoney(totals.subtotal)}
+        </span>
+      )}
+    </div>
+  );
+}
 export function CaseCalculation(props: CaseViewProps) {
   const {
     state,
@@ -249,16 +309,19 @@ export function CaseCalculation(props: CaseViewProps) {
             <Link href="/inventory">Přidat první zboží ↗</Link>
           </p>
         )}
+        {quote.lines.length > 0 && <DiscountField {...props} />}
         <p className="case-muted case-rounding">
           Ceny v Kč bez DPH. Řádky se zaokrouhlují na haléře;{" "}
-          {ownCompany ? "" : "ukázkové "}DPH 21 % se počítá z jejich součtu.
+          {ownCompany ? "" : "ukázkové "}
+          {vatLabel(vatRate(quote))} se počítá z jejich součtu
+          {Number(totals.discount) > 0 && " po slevě"}.
         </p>
         <div className="case-totals summary">
           {[
             ["Nákupní náklady", totals.cost],
             ["Hrubý rozdíl", totals.profit],
             ["Bez DPH", totals.net],
-            ["DPH 21 %", totals.vat],
+            [vatLabel(vatRate(quote)), totals.vat],
             ["Celkem s DPH", totals.gross],
           ].map(([label, value]) => (
             <div key={label}>

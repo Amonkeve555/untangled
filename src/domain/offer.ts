@@ -2,7 +2,14 @@ import Decimal from "decimal.js";
 import { caseRecord, lineProduct } from "@/demo/case-adapter";
 import type { DemoQuote, DemoState } from "@/demo/schema";
 import { stateChecksum } from "@/demo/state-changes";
-import { caseTotals, formatMoney } from "./totals";
+import {
+  caseTotals,
+  discountLabel,
+  discountOf,
+  formatMoney,
+  vatRate,
+} from "./totals";
+import { logoData } from "./logo";
 import { companyProfile, type CompanyProfile } from "./company";
 import { pragueDate, shiftDate } from "./dates";
 import {
@@ -66,10 +73,15 @@ export interface OfferContent {
     price: string;
     net: string;
   }[];
+  /** Set when the price has a discount; `subtotal` is the sum of the lines before it. */
+  discount: { label: string; subtotal: string; amount: string } | null;
   net: string;
   vat: string;
+  vatRate: string;
   gross: string;
   note: string;
+  /** Small JPEG (base64) printed above the title, empty without a logo. */
+  logo: string;
 }
 
 export function offerContent(
@@ -88,12 +100,17 @@ export function offerContent(
       : quote.approvedRevisions?.find((item) => item.version === version);
   const sent = offerSent(quote);
   // A document that already left keeps the company details it was sent with.
-  const profile = companyProfile(
-    sent?.supplier ?? source.companyProfile,
-    workspaceName,
-  );
+  const details = sent?.supplier ?? source.companyProfile;
+  const profile = companyProfile(details, workspaceName);
   const lines = sealed?.lines ?? quote.lines;
-  const totals = caseTotals({ lines });
+  const taxRate = sealed?.taxRate ?? quote.taxRate;
+  const totals = caseTotals({
+    lines,
+    version,
+    discounts: quote.discounts,
+    taxRate,
+  });
+  const discount = discountOf(quote);
   const issued = sealed ? pragueDate(new Date(sealed.approvedAt)) : today;
   return {
     mark: !isRealOffer(quote) ? SAMPLE_MARK : sealed ? "" : DRAFT_MARK,
@@ -126,10 +143,17 @@ export function offerContent(
         net: totals.lineNet[index],
       };
     }),
+    discount: discount && {
+      label: discountLabel(discount),
+      subtotal: totals.subtotal,
+      amount: totals.discount,
+    },
     net: totals.net,
     vat: totals.vat,
+    vatRate: vatRate({ taxRate }),
     gross: totals.gross,
     note: profile.offerNote,
+    logo: logoData(source, details?.logoId),
   };
 }
 const senderAddress = (from: string) => senderParts(from).address ?? "";
@@ -253,6 +277,10 @@ export function recordOffer(
                 supplier: {
                   ...content.supplier,
                   offerNote: content.note,
+                  // Only the reference: the picture would grow with every offer.
+                  ...(source.companyProfile?.logoId
+                    ? { logoId: source.companyProfile.logoId }
+                    : {}),
                 },
               },
             ],
@@ -403,7 +431,7 @@ export function sentOffers(state: DemoState, mails: DemoState["mails"]) {
 export type SentOffer = ReturnType<typeof sentOffers>[number];
 
 /** A made-up offer that shows how the company's details look on paper. */
-export function sampleOffer(profile: CompanyProfile): OfferContent {
+export function sampleOffer(profile: CompanyProfile, logo = ""): OfferContent {
   const issued = pragueDate();
   const lines = [
     { product: "Terasové prkno modřín", unit: "m²", qty: 22, price: 890 },
@@ -430,9 +458,12 @@ export function sampleOffer(profile: CompanyProfile): OfferContent {
       price: String(line.price),
       net: totals.lineNet[index],
     })),
+    discount: null,
     net: totals.net,
     vat: totals.vat,
+    vatRate: vatRate({}),
     gross: totals.gross,
     note: offerNote,
+    logo,
   };
 }

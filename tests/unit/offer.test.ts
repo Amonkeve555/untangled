@@ -39,6 +39,9 @@ import {
   sentOffers,
 } from "../../src/domain/offer";
 import { offerPdf } from "../../src/domain/offer-pdf";
+import { orderNet } from "../../src/domain/billing";
+import { setCompanyLogo } from "../../src/domain/logo";
+import { caseTotals, quoteNet } from "../../src/domain/totals";
 import {
   fromBusinessRecords,
   toBusinessRecords,
@@ -353,6 +356,161 @@ test("an offer handed over another way is noted without claiming an e-mail", () 
       ),
     /Ukázková/,
   );
+});
+
+test("a discount lowers the price of its own version only", () => {
+  const discount = (
+    state: DemoState,
+    value: string,
+    unit: "percent" | "amount" = "percent",
+  ) => run(state, { kind: "discount", unit, value });
+  const totals = (state: DemoState) => {
+    const { subtotal, discount, net, vat, gross } = caseTotals(state.quotes[0]);
+    return [subtotal, discount, net, vat, gross];
+  };
+  // 22 m² × 890 + 2 × 350 = 20 280 Kč.
+  let state = discount(company(), " 7,5 ");
+  assert.deepEqual(totals(state), [
+    "20280.00",
+    "1521.00",
+    "18759.00",
+    "3939.39",
+    "22698.39",
+  ]);
+  assert.equal(quoteNet(state.quotes[0]), "18759");
+  assert.deepEqual(state.quotes[0].discounts, [
+    { version: 1, kind: "percent", value: "7.5" },
+  ]);
+  // The margin counts from the lower price.
+  assert.equal(caseTotals(state.quotes[0]).profit, "4679.00");
+  state = discount(state, "1000,50", "amount");
+  assert.deepEqual(totals(state).slice(1, 3), ["1000.50", "19279.50"]);
+  assert.equal(discount(state, "").quotes[0].discounts, undefined);
+  assert.equal(discount(state, "0").quotes[0].discounts, undefined);
+  for (const [value, message] of [
+    ["100", /menší než 100 %/],
+    ["-5", /platné číslo/],
+    ["sleva", /platné číslo/],
+  ] as const)
+    assert.throws(() => discount(state, value), message);
+  // More than the price itself never makes a negative offer, and it cannot be approved.
+  const free = discount(state, "999999", "amount");
+  assert.deepEqual(totals(free).slice(2), ["0.00", "0.00", "0.00"]);
+  assert.throws(() => run(free, { kind: "approve-quote" }), /kladnou cenu/);
+
+  // Approved prices stay; the next version starts with the same discount and may change it.
+  state = run(discount(state, "10"), { kind: "approve-quote" });
+  assert.throws(() => discount(state, "20"), /uzamčená/);
+  const first = offerContent(state, "N-1001", "");
+  assert.deepEqual(
+    [first.discount, first.net],
+    [
+      { label: "Sleva 10 %", subtotal: "20280.00", amount: "2028.00" },
+      "18252.00",
+    ],
+  );
+  const lines = text(offerPdf(first));
+  for (const line of [
+    "Cena před slevou",
+    "Sleva 10 %",
+    "-2 028,00 Kč",
+    "22 084,92 Kč",
+  ])
+    assert.ok(lines.includes(line), line);
+  state = discount(run(state, { kind: "revise" }), "1000", "amount");
+  assert.deepEqual(
+    state.quotes[0].discounts!.map((item) => [item.version, item.value]),
+    [
+      [1, "10"],
+      [2, "1000"],
+    ],
+  );
+  assert.equal(quoteNet(state.quotes[0]), "19280");
+  assert.equal(offerContent(state, "N-1001", "").discount!.label, "Sleva");
+  const [sealed] = state.quotes[0].approvedRevisions!;
+  assert.equal(
+    caseTotals({ ...sealed, discounts: state.quotes[0].discounts }).net,
+    "18252.00",
+  );
+  // The order is worth what the customer confirmed, also after the database round trip.
+  state = run(run(state, { kind: "approve-quote" }), { kind: "confirm" });
+  const stored = fromBusinessRecords(toBusinessRecords(state));
+  assert.equal(orderNet(stored, stored.orders[0]), "19280");
+  // A calculation without a discount prints as before.
+  const plain = offerContent(company(), "N-1001", "");
+  assert.equal(plain.discount, null);
+  assert.ok(!text(offerPdf(plain)).includes("Sleva"));
+});
+
+/** 24 × 12 px pictures, one with colours and one without. */
+const colourLogo =
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZGNywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT0//wAARCAAMABgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDp9Y1a+ttTmhgn2xrtwNin+EHuKu+Hb65vftH2mXfs27flAxnPp9Ku3Gk2NzM008G6RsZO9h2x2NS2ljbWW/7NFs343fMTnH1+tcsaVVVeZy0O6deg6HIo+9Za2RYooorqOE//2Q==",
+  grayLogo =
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/wAALCAAMABgBAREA/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/9oACAEBAAA/AOg1TUru31CWKKXai4wNoPYe1W9DvJ7vz/Pk37duOAMZz6Vq1Un020uJWlli3O3U7iP61JbWcFpu8iPZuxnknOPrU9f/2Q==";
+test("the logo prints on new offers and sent ones keep theirs", async () => {
+  const logo = (id: string, data = colourLogo) => ({ id, data });
+  const ids = (state: DemoState) => state.companyLogos?.map(({ id }) => id);
+  let state = setCompanyLogo(saveCompanyProfile(company(), form), logo("one"));
+  assert.equal(state.companyProfile!.name, form.name);
+  // Saving the details again keeps the logo.
+  state = saveCompanyProfile(state, form);
+  const content = offerContent(state, "N-1001", "");
+  assert.equal(content.logo, colourLogo);
+  const pdf = offerPdf(content);
+  const source = Buffer.from(pdf).toString("latin1");
+  assert.deepEqual(brokenPdfReferences(pdf), []);
+  assert.match(source, /\/XObject << \/Im1 \d+ 0 R >>/);
+  assert.match(
+    source,
+    /\/Width 24 \/Height 12 \/ColorSpace \/DeviceRGB \/BitsPerComponent 8 \/Filter \/DCTDecode/,
+  );
+  // 24 × 12 fits into 150 × 52 points at 104 × 52.
+  assert.match(source, /q 104 0 0 52 48 /);
+  assert.match(
+    Buffer.from(offerPdf({ ...content, logo: grayLogo })).toString("latin1"),
+    /DeviceGray/,
+  );
+  // Another picture is another document, so the review has to be repeated.
+  assert.notEqual(
+    await offerFingerprint({ ...content, logo: "" }),
+    await offerFingerprint(content),
+  );
+
+  state = recordOffer(
+    run(state, { kind: "approve-quote" }),
+    "N-1001",
+    { version: 1, at: day, via: "manual" },
+    "",
+  );
+  // The offer keeps only a reference, never another copy of the picture.
+  assert.equal(state.quotes[0].offers![0].supplier!.logoId, "one");
+  assert.ok(!JSON.stringify(state.quotes).includes(colourLogo.slice(0, 80)));
+  state = setCompanyLogo(state, logo("two", grayLogo));
+  assert.equal(offerContent(state, "N-1001", "").logo, colourLogo);
+  assert.deepEqual(ids(state), ["one", "two"]);
+  // A logo no offer uses goes away with its replacement.
+  state = setCompanyLogo(state, logo("three"));
+  assert.deepEqual(ids(state), ["one", "three"]);
+  state = setCompanyLogo(state, null);
+  assert.deepEqual(ids(state), ["one"]);
+  assert.equal(state.companyProfile!.logoId, undefined);
+  assert.equal(offerContent(state, "N-1001", "").logo, colourLogo);
+  // An offer that left before the company had a logo stays without it.
+  const before = recordOffer(
+    run(company(), { kind: "approve-quote" }),
+    "N-1001",
+    { version: 1, at: day, via: "manual" },
+    "Firma",
+  );
+  assert.equal(
+    offerContent(setCompanyLogo(before, logo("late")), "N-1001", "").logo,
+    "",
+  );
+  for (const data of ["", "není base64!", btoa("text"), btoa("x".repeat(5e4))])
+    assert.throws(
+      () => setCompanyLogo(company(), logo("bad", data)),
+      /jiný obrázek/,
+    );
 });
 
 test("a silent customer is reminded five days after the last contact", () => {

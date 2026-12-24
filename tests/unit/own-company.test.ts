@@ -125,6 +125,17 @@ test("clearing an own company with goods leaves it empty, the sample company get
     { ...createEmptyState(), companyProfile },
     "the company's details are a setting and stay",
   );
+  const logos = ["now", "earlier"].map((id) => ({ id, data: "x" }));
+  const withLogo = await clear({
+    ...createEmptyState(),
+    companyProfile: { ...companyProfile, logoId: "now" },
+    companyLogos: logos,
+  });
+  assert.deepEqual(
+    withLogo.companyLogos,
+    logos.slice(0, 1),
+    "and so does the logo in use",
+  );
   const sample = await clear(withMail(createDemoState()));
   assert.equal(sample.mails.length, 3);
 });

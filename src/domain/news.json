@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.22.0",
+    "date": "24. 12. 2026",
+    "summary": "Nabídka může mít vaše logo a slevu.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Logo na nabídce.",
+            "text": "V Nastavení → Údaje firmy nahrajete PNG, JPG nebo SVG. Vytiskne se nahoře na každé další nabídce. Nabídky, které už odešly, zůstanou, jak byly."
+          },
+          {
+            "lead": "Sleva.",
+            "text": "Pod položkami kalkulace zadáte slevu v procentech nebo v korunách bez DPH. Hned vidíte, kolik dělá a jaká zůstane marže. Na nabídce je cena před slevou, sleva a cena po slevě."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.21.0",
     "date": "24. 12. 2026",
     "summary": "Na Přehledu je nový pohled Týden: termíny zakázek a rozvozy vedle sebe.",

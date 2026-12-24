@@ -46,9 +46,16 @@ export async function applySettingsCommand(
   // The sample goods cannot be deleted, so a catalog without them belongs to an own
   // company: it must come back empty, never filled with the sample company's records.
   if (hasSampleCatalog(state)) return createDemoState();
-  // The company's own details are a setting, not work data.
+  // The company's own details and its logo are a setting, not work data.
   const { companyProfile } = state;
-  return { ...createEmptyState(), ...(companyProfile && { companyProfile }) };
+  const companyLogos = state.companyLogos?.filter(
+    ({ id }) => id === companyProfile?.logoId,
+  );
+  return {
+    ...createEmptyState(),
+    ...(companyProfile && { companyProfile }),
+    ...(companyLogos?.length && { companyLogos }),
+  };
 }
 export const integrations = [
   {

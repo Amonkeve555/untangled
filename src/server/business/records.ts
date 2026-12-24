@@ -1,6 +1,6 @@
 import Decimal from "decimal.js";
 import { z } from "zod";
-import { demoSchema, type DemoState } from "@/demo/schema";
+import { demoSchema, vatRates, type DemoState } from "@/demo/schema";
 import {
   demoProducts,
   lineProduct,
@@ -26,7 +26,8 @@ const line = z
     id,
     position,
     product_id: id,
-    unit: z.enum(["ks", "m", "m²", "m³", "bal", "kg", "km"]),
+    // "hod" and "den" come with work in the price list of the next version.
+    unit: z.enum(["ks", "m", "m²", "m³", "bal", "kg", "km", "hod", "den"]),
     quantity: decimal,
     cost: decimal,
     price: decimal,
@@ -69,7 +70,7 @@ export const businessRecordsSchema = z
           place: z.string(),
           approved_at: z.iso.datetime({ offset: true }),
           currency: z.literal("CZK"),
-          tax_rate: z.literal("0.21"),
+          tax_rate: z.enum(vatRates),
           rounding: z.literal("line-half-up-2"),
           simulation: z.literal(true),
         })

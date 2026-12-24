@@ -2,6 +2,17 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.22.0 – 24. 12. 2026
+
+Nabídka může mít vaše logo a slevu.
+
+### Nové
+
+- **Logo na nabídce.** V Nastavení → Údaje firmy nahrajete PNG, JPG nebo SVG. Vytiskne se nahoře na každé další nabídce. Nabídky, které už odešly, zůstanou, jak byly.
+- **Sleva.** Pod položkami kalkulace zadáte slevu v procentech nebo v korunách bez DPH. Hned vidíte, kolik dělá a jaká zůstane marže. Na nabídce je cena před slevou, sleva a cena po slevě.
+
+Sleva se schválením zamkne stejně jako ceny a nová revize ji převezme. Počítá se do Přehledu i do fakturace. Databáze se nemění. Při návratu na 0.21.0 by se sleva přestala počítat, uložená by zůstala. Tahle verze už umí přečíst i to, co bude zapisovat příští vydání (práce v ceníku, DPH 12 %), aby se z něj dalo vrátit.
+
 ## 0.21.0 – 24. 12. 2026
 
 Na Přehledu je nový pohled Týden: termíny zakázek a rozvozy vedle sebe.

@@ -27,6 +27,7 @@ import {
   type CaseCommand,
 } from "@/domain/cases";
 import { formatMoney } from "@/domain/dashboard";
+import { vatLabel, vatRate } from "@/domain/totals";
 import { customersHref } from "@/domain/customers";
 import { inboxHref } from "@/domain/inbox";
 import { isWrittenInquiry } from "@/domain/mail-flags";
@@ -208,7 +209,7 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
     }
     if (
       repository.cloud &&
-      ["reply", "notes", "place", "customer"].includes(command.kind)
+      ["reply", "notes", "place", "customer", "discount"].includes(command.kind)
     ) {
       const typing = waiting.current[key];
       if (typing) {
@@ -476,6 +477,12 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
             <small>Celkem s DPH</small>
             <strong className="case-gross">{formatMoney(totals.gross)}</strong>
             <dl>
+              {Number(totals.discount) > 0 && (
+                <div>
+                  <dt>Sleva</dt>
+                  <dd>−{formatMoney(totals.discount)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Bez DPH</dt>
                 <dd>{formatMoney(totals.net)}</dd>
@@ -494,8 +501,9 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
               </div>
             </dl>
             <p className="case-muted">
-              {ownCompany ? "DPH" : "Ukázkové DPH"} 21 %. Marže je rozdíl
-              prodeje a nákladů vůči prodejní ceně.
+              {ownCompany ? "" : "Ukázkové "}
+              {vatLabel(vatRate(quote))}. Marže je rozdíl prodeje a nákladů vůči
+              prodejní ceně.
             </p>
           </Card>
           <Card>
