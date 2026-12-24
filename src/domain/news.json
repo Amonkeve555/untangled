@@ -1,5 +1,33 @@
 [
   {
+    "version": "0.21.0",
+    "date": "24. 12. 2026",
+    "summary": "Na Přehledu je nový pohled Týden: termíny zakázek a rozvozy vedle sebe.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Týden.",
+            "text": "Přepínač nahoře na Přehledu má vedle „Dnes“ i „Týden“. Každý den ukáže trasy s řidičem a počtem zastávek a zakázky, které se mají ten den dodat. Klepnutím na trasu otevřete její den v Rozvozech."
+          },
+          {
+            "lead": "Co nesedí, je vidět.",
+            "text": "U termínu je hned napsané, jestli má zakázka rozvoz, jestli jede až po termínu, nebo jestli už je doručená."
+          },
+          {
+            "lead": "Končící nabídky.",
+            "text": "V den, kdy vyprší platnost nabídky bez odpovědi, ji uvidíte v kalendáři."
+          },
+          {
+            "lead": "Co v kalendáři chybí.",
+            "text": "Pod týdnem je seznam rozdělaných zakázek bez termínu i bez rozvozu. V aktuálním týdnu jsou nahoře i zakázky po termínu z dřívějška."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.20.0",
     "date": "24. 12. 2026",
     "summary": "Kalkulaci založíte i zákazníkovi, který zavolal, a u každého zákazníka vidíte celou historii.",

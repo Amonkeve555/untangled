@@ -4,6 +4,8 @@ import AxeBuilder from "@axe-core/playwright";
 import completed from "../baseline/completed-workflow.json";
 import { normalizeCaseState } from "../../src/demo/case-adapter";
 import { createDemoState } from "../../src/demo/schema";
+import { mondayOf } from "../../src/domain/calendar";
+import { pragueDate, shiftDate } from "../../src/domain/dates";
 const key = "businessHubV08Demo";
 for (const [width, height] of [
   [1440, 900],
@@ -352,6 +354,78 @@ test("money, deadlines, a conversation and today's route lead to the right place
   await page.goto("/");
   await page.getByRole("link", { name: /Dnes jede Brno sever · Pepa/ }).click();
   await expect(page.locator("#driver-mode-title")).toContainText("Brno sever");
+});
+test("the week shows deadlines next to routes and opens the right day", async ({
+  page,
+}) => {
+  const today = pragueDate();
+  const monday = mondayOf(today),
+    next = shiftDate(monday, 9);
+  const demo = normalizeCaseState(createDemoState());
+  const [first, second, third] = demo.orders;
+  const state = {
+    ...demo,
+    orders: [
+      { ...first, dueDate: next },
+      { ...second, dueDate: shiftDate(monday, -3) },
+      third,
+    ],
+    routeOrderIds: [first.id],
+    route: [],
+    deliveryRuns: [
+      {
+        id: "run-w",
+        date: shiftDate(next, 1),
+        name: "Brno sever",
+        km: 0,
+        stops: [first.id],
+        driver: "Pepa",
+      },
+    ],
+  };
+  await page.goto("/");
+  await page.evaluate(
+    ({ key, state }) => localStorage.setItem(key, JSON.stringify(state)),
+    { key, state },
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "Týden", exact: true }).click();
+  await expect(page).toHaveURL(/\/\?view=week$/);
+  await expect(page.locator(".week-day")).toHaveCount(7);
+  await expect(page.locator(".week-day.today")).toContainText("dnes");
+  await expect(page.locator(".week-overdue")).toContainText(second.name);
+  await expect(page.locator(".week-undated")).toContainText(third.name);
+  await page.getByRole("button", { name: "Další týden" }).click();
+  await expect(page).toHaveURL(`/?view=week&from=${shiftDate(monday, 7)}`);
+  await expect(page.locator(".week-overdue")).toHaveCount(0);
+  const days = page.locator(".week-day");
+  await expect(days.nth(2)).toContainText(first.name);
+  await expect(days.nth(2)).toContainText(/Rozvoz až \d+/);
+  for (const width of [1440, 1024, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page).toHaveTitle("Untangle | Pracovní prostor");
+    expect(
+      (await new AxeBuilder({ page }).exclude(".skip-link").analyze())
+        .violations,
+    ).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
+  await days
+    .nth(3)
+    .getByRole("link", { name: /Brno sever/ })
+    .click();
+  await expect(page.getByLabel("Datum rozvozu")).toHaveValue(
+    shiftDate(next, 1),
+  );
+  await expect(page.locator(".delivery-run-tab.active")).toContainText(
+    "Brno sever",
+  );
+  await page.goto("/?view=week&from=nesmysl");
+  await expect(page.locator(".week-day.today")).toHaveCount(1);
 });
 test("pipeline search, stage links, list and case deep links use the same snapshot", async ({
   page,
