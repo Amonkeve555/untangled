@@ -60,7 +60,9 @@ test("a company prices its work and transport, chooses the VAT rate and can be o
   await prices.getByLabel("Vaše náklady (Kč), nepovinné").fill("350");
   await accessible(page);
   await prices.getByRole("button", { name: "Uložit", exact: true }).click();
-  await expect(prices.getByRole("status")).toContainText("Montáž je v ceníku.");
+  await expect(prices.locator(".services-notice")).toContainText(
+    "Montáž je v ceníku.",
+  );
   await prices.getByRole("button", { name: "+ Přidat do ceníku" }).click();
   await prices.getByLabel("Název").fill("montáž");
   await prices.getByLabel("Cena pro zákazníka (Kč)").fill("18,50");

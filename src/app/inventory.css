@@ -532,10 +532,12 @@ button.catalog-danger {
   margin: 0;
 }
 .services-notice {
-  margin-top: 14px;
+  margin: 14px 0 0;
+  font-size: 13px;
+  line-height: 1.7;
 }
 .services-notice:empty {
-  display: none;
+  margin: 0;
 }
 .services-list {
   display: grid;

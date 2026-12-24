@@ -205,7 +205,7 @@ export function Services() {
           {error}
         </p>
       )}
-      <p className="inventory-notice services-notice" role="status">
+      <p className="services-notice" aria-live="polite">
         {notice}
       </p>
       {services.length > 0 && (
