@@ -61,6 +61,23 @@ const order = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
+    /** Agreed price of a standalone order in CZK without VAT; a linked order takes it from its offer. */
+    netPrice: z
+      .string()
+      .regex(/^\d{1,9}\.\d{2}$/)
+      .optional(),
+    /** Note that the order was invoiced elsewhere, or (`none`) that it is not invoiced at all. */
+    invoice: z
+      .object({
+        date: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .optional(),
+        number: z.string().max(60).optional(),
+        none: z.boolean().optional(),
+      })
+      .passthrough()
+      .optional(),
     deliveryEvents: z
       .array(z.object({ text: z.string(), date: z.string() }))
       .optional(),

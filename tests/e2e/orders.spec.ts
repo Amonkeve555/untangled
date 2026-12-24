@@ -82,11 +82,25 @@ test("standalone creation, editing, preparation, delivery and dashboard/pipeline
     .fill("Fiktivní pergola");
   await page.getByLabel("Zákazník", { exact: true }).fill("Ukázkový zákazník");
   await page.getByLabel("Místo dodání", { exact: true }).fill("Ukázkové místo");
+  const agreed = page.getByLabel("Cena bez DPH (Kč), nepovinné");
+  await agreed.fill("dvanáct");
+  await page
+    .getByRole("button", { name: "Vytvořit zakázku", exact: true })
+    .click();
+  await expect(page.locator(".order-create .order-error")).toContainText(
+    "Zadejte cenu",
+  );
+  await agreed.fill("12 000");
   await page
     .getByRole("button", { name: "Vytvořit zakázku", exact: true })
     .click();
   await expect(page).toHaveURL(/\/orders\/manual-order-/);
   const url = page.url();
+  const price = page.getByLabel("Cena bez DPH (Kč)", { exact: true });
+  await expect(price).toHaveValue("12000");
+  await price.fill("12 500,50");
+  await page.getByRole("button", { name: "Uložit cenu", exact: true }).click();
+  await expect(price).toHaveValue("12500,50");
   await expect(
     page.getByRole("heading", { name: "Fiktivní pergola", exact: true }),
   ).toBeVisible();
@@ -134,6 +148,32 @@ test("standalone creation, editing, preparation, delivery and dashboard/pipeline
     .getByRole("button", { name: "Potvrdit doručení (demo)", exact: true })
     .click();
   await expect(page.locator(".order-badge")).toHaveText("Dokončeno");
+  // Delivered work waits for its invoice on every overview until someone notes it.
+  await page.goto("/");
+  await page
+    .getByRole("link", { name: /Fiktivní pergola/ })
+    .filter({ hasText: "Vyfakturovat" })
+    .click();
+  await expect(page).toHaveURL(url);
+  await page.goto("/orders?filter=invoice");
+  const row = page.locator(".order-table-scroll tbody tr");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("12\u00a0500,50 Kč");
+  await expect(row).toContainText("K fakturaci");
+  await row.getByRole("link", { name: "Fiktivní pergola" }).click();
+  const billing = page.locator(".billing-card");
+  await expect(billing).toBeVisible();
+  await expect(page).toHaveTitle("Untangle | Pracovní prostor");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await billing.getByLabel("Číslo faktury (nepovinné)").fill("2026-015");
+  await billing
+    .getByRole("button", { name: "Vyfakturováno", exact: true })
+    .click();
+  await expect(billing.locator(".due-tag")).toContainText("č. 2026-015");
+  await expect(billing).toContainText("12\u00a0500,50 Kč bez DPH");
+  await expect(price).toHaveCount(0);
+  await page.goto("/orders?filter=invoice");
+  await expect(page.locator(".order-empty")).toBeVisible();
   const saved = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("businessHubV08Demo")!),
   );

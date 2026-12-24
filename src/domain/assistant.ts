@@ -2,6 +2,7 @@ import { demoSchema, type DemoState } from "@/demo/schema";
 import { z } from "zod";
 import { pragueDate } from "@/domain/delivery-runs";
 import { dayCount } from "@/domain/next-step";
+import { orderNet, ordersToInvoice } from "@/domain/billing";
 import {
   attentionMails,
   caseSteps,
@@ -32,6 +33,20 @@ const mailItems = (state: DemoState, today: string) =>
     (mail) =>
       `${mail.sender} – ${mail.subject}${mail.days ? ` (čeká ${dayCount(mail.days)})` : ""}`,
   );
+function invoiceAnswer(state: DemoState) {
+  const { orders, net, unpriced } = ordersToInvoice(state);
+  const list = listed(
+    "K fakturaci",
+    orders.map((order) => {
+      const value = orderNet(state, order);
+      return `${order.name}, ${order.customer || "bez zákazníka"}${value === null ? "" : ` (${formatMoney(value)} bez DPH)`}`;
+    }),
+    "nic, všechno doručené je vyfakturované",
+  );
+  return orders.length
+    ? `${list}\nCelkem ${formatMoney(net)} bez DPH${unpriced ? `, bez zadané ceny: ${unpriced}` : ""}.`
+    : list;
+}
 /** The dashboard's own lists in words, so both always say the same. */
 function todayAnswer(state: DemoState, today: string) {
   const operations = operationsSummary(state, today);
@@ -94,6 +109,9 @@ export function answerDemoQuestion(
       state.km +
       " km.";
     tab = 5;
+  } else if (includes("faktur")) {
+    a = invoiceAnswer(state);
+    tab = 2;
   } else if (
     includes("zakáz", "nabíd", "marž", "kalkul", "obrat", "zákazník")
   ) {

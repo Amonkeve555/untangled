@@ -264,7 +264,15 @@ test("case steps put actions before waiting and follow the delivery plan", async
   );
   assert.equal(quoted.at(-1)?.id, "N-2");
   assert.equal(openCaseValue(quoted), "402");
-  const done = caseSteps(demoSchema.parse(completed), today);
+  // A delivered case stays until it is invoiced and no longer counts as work in progress.
+  const delivered = demoSchema.parse(completed);
+  const open = caseSteps(delivered, today);
+  assert.equal(open.find((step) => step.id === "N-1001")?.step, "Vyfakturovat");
+  assert.equal(openCaseValue(open), null);
+  delivered.orders.find((order) => order.quoteId === "N-1001")!.invoice = {
+    date: today,
+  };
+  const done = caseSteps(delivered, today);
   assert.ok(!done.some((step) => step.id === "N-1001"));
   assert.ok(done.every((step) => step.stage > 0 && step.stage < 6));
 });

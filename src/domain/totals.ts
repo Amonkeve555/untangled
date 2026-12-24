@@ -15,6 +15,9 @@ export function formatMoney(value: Decimal.Value) {
     " Kč"
   );
 }
+/** Value of a calculation without VAT. */
+export const quoteNet = (quote: Pick<DemoQuote, "lines">) =>
+  new Decimal(caseTotals(quote).net).toString();
 /** Policy: round each line to CZK cents, then calculate document VAT on the line sum. */
 export function caseTotals(quote: Pick<DemoQuote, "lines">) {
   const net = quote.lines.reduce(

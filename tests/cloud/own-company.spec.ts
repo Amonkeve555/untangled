@@ -205,6 +205,19 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
     .getByRole("button", { name: "Zákazník potvrdil – vytvořit zakázku" })
     .click();
   await expect(page.locator(".case-status")).toHaveText("Připraveno");
+  // An invoice issued ahead of the delivery is noted with the order.
+  await page.getByRole("tab", { name: "Dokumenty", exact: true }).click();
+  const billing = page.locator(".billing-card");
+  await expect(billing).toContainText("Po doručení vám fakturu připomeneme.");
+  await billing.getByRole("button", { name: "Už je vyfakturovaná" }).click();
+  await billing.getByLabel("Číslo faktury (nepovinné)").fill("2026-001");
+  await billing
+    .getByRole("button", { name: "Vyfakturováno", exact: true })
+    .click();
+  await expect(billing.locator(".due-tag")).toContainText("č. 2026-001");
+  expect((await workspace(page)).state.orders[0].invoice.number).toBe(
+    "2026-001",
+  );
   const saved = (await workspace(page)).state.quotes[0];
   expect(saved.customer).toBe("Dvořáková s.r.o.");
   expect(saved.offers).toHaveLength(1);

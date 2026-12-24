@@ -503,6 +503,18 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.workspace-root .billing-card form + form,
+.workspace-root .billing-card p + form {
+  margin-top: 16px;
+}
+.workspace-root .billing-card > p:not([role]) {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.workspace-root .billing-card > .due-actions {
+  margin-top: 12px;
+}
 .workspace-root .due-notice {
   font-size: 12px;
   color: var(--muted);
