@@ -13,7 +13,7 @@ export function AiSettings() {
     ai.status?.enabled && hosted
       ? [
           "Živá AI je zapnutá",
-          "Asistent a návrhy odpovědí v poště pracují s daty vybrané firmy: zakázky, nabídky, sklad, nákupy, dodavatelé a e-maily. Kontakty na osoby a soubory se AI neposílají.",
+          "Asistent, návrhy odpovědí a položky kalkulace z e-mailu pracují s daty vybrané firmy: zakázky, nabídky, sklad, nákupy, dodavatelé a e-maily. Kontakty na osoby a soubory se AI neposílají.",
         ]
       : ai.status?.enabled
         ? [

@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { pdfPages } from "../helpers/pdf-text";
 const origin = "http://127.0.0.1:3000";
@@ -14,6 +14,54 @@ const switchTo = async (page: Page, tenantId: string) => {
     .click();
 };
 
+/** The provider's answer is mocked; the review and the saved lines are real. */
+async function proposeWithAi(page: Page, ai: Locator) {
+  const { state } = await workspace(page);
+  const asked: unknown[] = [];
+  await page.route("**/api/ai", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        json: {
+          enabled: true,
+          configured: true,
+          mode: "hosted",
+          provider: "OpenRouter",
+          reason: "ready",
+        },
+      });
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({
+      json: {
+        provider: "OpenRouter",
+        proposal: {
+          lines: [
+            {
+              productId: state.products[0].id,
+              name: "Prkno modřín",
+              unit: "m²",
+              quantity: 22,
+              reason: "„22 m²“",
+            },
+          ],
+          missing: ["Impregnace"],
+          place: "Brno, Lesnická 5",
+          questions: ["Jaká tloušťka?"],
+        },
+      },
+    });
+  });
+  await page.reload();
+  await ai.getByRole("button", { name: "Navrhnout položky" }).click();
+  await expect(ai).toContainText("Ve skladu není: Impregnace.");
+  await expect(ai).toContainText("Jaká tloušťka?");
+  await expect(page.locator("#view")).toContainText("Kalkulace je prázdná.");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await ai.getByLabel("Množství Prkno modřín").fill("21,5");
+  await ai.getByRole("button", { name: "Přidat do kalkulace (1)" }).click();
+  await expect(page.locator(".case-notice")).toContainText("Zkontrolujte");
+  expect(asked).toEqual([{ task: "quote", quoteId: "N-1001" }]);
+  await page.unroute("**/api/ai");
+}
 test("an own company goes from a real inquiry to a confirmed order with its own goods and no demo wording", async ({
   page,
 }) => {
@@ -104,10 +152,23 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
   await page.getByRole("button", { name: /Vytvořit kalkulaci/ }).click();
   await expect(page).toHaveURL(/\/cases\/N-1001\?section=calculation/);
   await expect(page.locator("#view")).toContainText("Kalkulace je prázdná.");
+  const amount = page.getByRole("textbox", { name: "Množství Prkno modřín" });
+  // Without AI on the server there is nothing to offer.
+  const ai = page.locator(".ai-lines");
+  await expect(ai).toHaveCount(0);
+  await proposeWithAi(page, ai);
+  await expect(amount).toHaveValue("21.5");
+  await expect(page.locator("#qplace")).toHaveValue("Brno, Lesnická 5");
+  expect((await workspace(page)).state.quotes[0].lines).toMatchObject([
+    { qty: 21.5, price: 700, cost: 420 },
+  ]);
+  await page
+    .getByRole("button", { name: "Odebrat položku Prkno modřín" })
+    .click();
+
   await page
     .getByRole("button", { name: "+ Přidat položku", exact: true })
     .click();
-  const amount = page.getByRole("textbox", { name: "Množství Prkno modřín" });
   await amount.fill("22");
   await expect(page.locator(".case-totals")).toContainText("15 400");
   await expect(page.locator(".case-save-state")).toContainText("Uloženo");

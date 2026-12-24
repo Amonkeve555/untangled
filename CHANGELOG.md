@@ -2,6 +2,20 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.18.0 – 24. 12. 2026
+
+AI přečte e-mail od zákazníka a připraví položky do kalkulace.
+
+### Nové
+
+- **Položky z e-mailu přes AI.** V rozpracované kalkulaci stiskněte „Navrhnout položky“. AI projde zprávy zákazníka a nabídne zboží z vašeho skladu s množstvím a důvodem, místo dodání, co ve skladu chybí a na co se doptat. Do kalkulace se dostane jen to, co zaškrtnete. Ceny se berou z vašeho ceníku, AI je nevidí ani nenavrhuje.
+
+### Opraveno
+
+- Odkazy v kalkulaci a v okně pro odeslání nabídky mají barvu aplikace.
+
+Tlačítko se ukáže, jen když je na serveru zapnutá živá AI. Každý návrh se počítá do stávajícího limitu 300 dotazů denně na firmu. Databáze se nemění, dá se vrátit na 0.17.0.
+
 ## 0.17.0 – 24. 12. 2026
 
 Přehled odpovídá na otázky, kolik peněz je v práci, co hoří a co vyfakturovat.

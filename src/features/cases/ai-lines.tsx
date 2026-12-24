@@ -38,6 +38,9 @@ export function AiLines({
         ...line,
         qty:
           line.quantity === null ? "" : String(line.quantity).replace(".", ","),
+        reason: used.has(line.productId)
+          ? `V kalkulaci už je. ${line.reason}`
+          : line.reason,
         use: line.quantity !== null && !used.has(line.productId),
       })),
       usePlace: !quote.place.trim(),
@@ -166,11 +169,11 @@ export function AiLines({
             </label>
           )}
           {!review.rows.length && !place && (
-            <p>Ve zprávách jsem nenašel nic, co máte ve skladu.</p>
+            <p>Ve zprávách není nic, co máte ve skladu.</p>
           )}
           {review.missing.length > 0 && (
             <p>
-              Ve skladu jsem nenašel: {review.missing.join(", ")}.{" "}
+              Ve skladu není: {review.missing.join(", ")}.{" "}
               <Link href="/inventory">Přidat zboží ↗</Link>
             </p>
           )}
