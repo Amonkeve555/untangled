@@ -1,5 +1,10 @@
 import { z } from "zod";
 import fixtures from "./fixtures.json";
+/**
+ * VAT rates a stored calculation can have ("0" means no VAT). New ones still use only 21 %;
+ * the others are read already, so data of the next version load here too (docs/RELEASES.md).
+ */
+export const vatRates = ["0.21", "0.12", "0"] as const;
 const nonnegative = z.number().finite().nonnegative();
 const integer = z.number().int().nonnegative();
 const orderStatus = z.enum([
@@ -123,6 +128,8 @@ export const companyProfileSchema = z
     offerDays: z.number().int().min(1).max(365).optional(),
     /** Text under the prices, e.g. delivery time and payment terms. */
     offerNote: z.string().max(2000).optional(),
+    /** Picture from `companyLogos`; the picture itself is stored only once. */
+    logoId: z.string().max(64).optional(),
   })
   .passthrough();
 /** One version of an offer that left for the customer, as it was sent. */
@@ -171,6 +178,21 @@ const quote = z
     purchaseCreated: z.boolean().optional(),
     version: z.number().int().positive().optional(),
     lineSequence: z.number().int().positive().optional(),
+    /** VAT of a draft when it is not the usual 21 %; approving seals it with the revision. */
+    taxRate: z.string().max(10).optional(),
+    /** Discount per version, "percent" or "amount" in CZK without VAT (`discountOf`). */
+    discounts: z
+      .array(
+        z
+          .object({
+            version: z.number().int().positive(),
+            kind: z.string().max(20),
+            value: z.string().regex(/^\d{1,9}(\.\d{1,4})?$/),
+          })
+          .passthrough(),
+      )
+      .max(200)
+      .optional(),
     /** Offers that left for the customer; stored with the quotation's extra fields. */
     offers: z.array(offerRecordSchema).max(200).optional(),
     approvedRevisions: z
@@ -180,7 +202,7 @@ const quote = z
           place: z.string(),
           lines: z.array(line),
           currency: z.literal("CZK"),
-          taxRate: z.literal("0.21"),
+          taxRate: z.enum(vatRates),
           rounding: z.literal("line-half-up-2"),
           approvedAt: z.string(),
           simulation: z.literal(true),
@@ -388,6 +410,15 @@ export const demoSchema = z
     manualStops: z.array(manualStopSchema).max(1000).optional(),
     vehicles: z.array(vehicleSchema).max(50).optional(),
     companyProfile: companyProfileSchema.optional(),
+    /** Small JPEG pictures (base64) for offers, see `src/domain/logo.ts`. */
+    companyLogos: z
+      .array(
+        z
+          .object({ id: z.string().max(64), data: z.string().max(100_000) })
+          .passthrough(),
+      )
+      .max(10)
+      .optional(),
     /** The owner hid the first steps card on the dashboard. */
     firstStepsHidden: z.boolean().optional(),
     /** Company yard where delivery routes start and end by default. */

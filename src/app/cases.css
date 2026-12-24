@@ -468,6 +468,28 @@
   background: #fff2d6;
   color: #805315;
 }
+.case-discount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin-top: 18px;
+  font-size: 13px;
+}
+.case-discount label {
+  font-weight: 600;
+}
+.case-workspace .case-discount :is(input, select) {
+  width: auto;
+  margin: 0;
+}
+.case-workspace .case-discount input {
+  width: 92px;
+}
+.case-discount span {
+  color: var(--accent);
+  font-weight: 600;
+}
 .case-rounding {
   margin-top: 20px;
 }

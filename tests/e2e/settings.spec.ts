@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createDemoState } from "../../src/demo/schema";
@@ -274,4 +275,46 @@ test("settings show the version of the app and what each release brought", async
       ),
     ).toBe(true);
   }
+});
+
+test("a logo is saved for offers, replaced and removed", async ({ page }) => {
+  await page.goto("/settings/company");
+  const file = page.getByLabel("Soubor s logem");
+  const logo = page.getByRole("img", { name: "Logo firmy" });
+  await file.setInputFiles({
+    name: "neni-obrazek.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("text"),
+  });
+  await expect(page.locator(".company-logo [role=alert]")).toContainText(
+    "Zkuste PNG nebo JPG",
+  );
+  // A vector picture without its own size is drawn to fit.
+  await file.setInputFiles({
+    name: "logo.svg",
+    mimeType: "image/svg+xml",
+    buffer: Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10"><path fill="#a43809" d="M0 10 5 0l5 10z"/></svg>',
+    ),
+  });
+  await expect(logo).toBeVisible();
+  const saved = () =>
+    page.evaluate(() => JSON.parse(localStorage.businessHubV08Demo));
+  const first = await saved();
+  expect(first.companyLogos).toHaveLength(1);
+  expect(first.companyLogos[0].id).toBe(first.companyProfile.logoId);
+  expect(first.companyLogos[0].data.length).toBeLessThan(60_000);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Vzorová nabídka v PDF" }).click();
+  const pdf = await readFile(await (await download).path());
+  expect(pdf.toString("latin1")).toMatch(/\/Subtype \/Image \/Width 600 /);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page).toHaveTitle("Untangle | Pracovní prostor");
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  }
+  await page.getByRole("button", { name: "Odebrat" }).click();
+  await expect(logo).toHaveCount(0);
+  await expect(page.locator(".company-logo")).toContainText("Bez loga");
+  expect((await saved()).companyLogos).toBeUndefined();
 });

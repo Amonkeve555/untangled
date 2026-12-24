@@ -39,6 +39,8 @@ test("quote baseline and fractional line rounding use exact decimal sums and one
   const state = seed(),
     quote = state.quotes[0];
   assert.deepEqual(caseTotals(quote), {
+    subtotal: "21120.00",
+    discount: "0.00",
     net: "21120.00",
     cost: "14584.00",
     vat: "4435.20",

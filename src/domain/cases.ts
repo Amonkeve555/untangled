@@ -4,7 +4,7 @@ import { demoSchema, type DemoQuote, type DemoState } from "@/demo/schema";
 import { isAnswered, isLiveId, isRealMail } from "./mail-flags";
 import { recordOffer, recordReminder } from "./offer";
 import { MAX_PROPOSED_LINES } from "./quote-proposal";
-import { caseTotals } from "./totals";
+import { caseTotals, discountOf, vatRate } from "./totals";
 import { dispatchedStatuses, reservations } from "./stock";
 import {
   caseRecord,
@@ -76,6 +76,15 @@ export const caseCommandSchema = z.discriminatedUnion("kind", [
     .strict(),
   z
     .object({ ...base, kind: z.literal("transport"), km: z.string().max(30) })
+    .strict(),
+  // Discount on the whole calculation; an empty value removes it.
+  z
+    .object({
+      ...base,
+      kind: z.literal("discount"),
+      unit: z.enum(["percent", "amount"]),
+      value: z.string().max(30),
+    })
     .strict(),
   z
     .object({ ...base, kind: z.literal("notes"), value: z.string().max(10000) })
@@ -182,7 +191,7 @@ function seal(quote: DemoQuote, now: string) {
       place: quote.place,
       lines: structuredClone(quote.lines),
       currency: "CZK",
-      taxRate: "0.21",
+      taxRate: vatRate(quote),
       rounding: "line-half-up-2",
       approvedAt: now,
       simulation: true,
@@ -249,6 +258,7 @@ export function applyCaseCommand(
     "remove-line",
     "place",
     "transport",
+    "discount",
   ].includes(command.kind);
   if (editable && quote.state !== "Koncept")
     throw new Error(
@@ -342,6 +352,22 @@ export function applyCaseCommand(
       log(`Doprava ${String(km).replace(".", ",")} km podle Mapy.com`);
       break;
     }
+    case "discount": {
+      const version = quote.version ?? 1;
+      const value = command.value.trim()
+        ? new ExactDecimal(parseCaseNumber(command.value))
+        : new ExactDecimal(0);
+      if (command.unit === "percent" && value.gte(100))
+        throw new Error("Sleva musí být menší než 100 %.");
+      quote.discounts = [
+        ...(quote.discounts ?? []).filter((item) => item.version !== version),
+        ...(value.isZero()
+          ? []
+          : [{ version, kind: command.unit, value: value.toFixed() }]),
+      ];
+      if (!quote.discounts.length) delete quote.discounts;
+      break;
+    }
     case "notes":
       quote.notes = command.value;
       break;
@@ -373,14 +399,19 @@ export function applyCaseCommand(
       quote.state = "Nabídka odeslána";
       log(`Nabídka schválena${demo}`);
       break;
-    case "revise":
+    case "revise": {
       if (quote.state !== "Nabídka odeslána" || order)
         throw new Error("Novou revizi lze vytvořit před potvrzením zakázky.");
       seal(quote, now);
+      const discount = discountOf(quote);
       quote.version = (quote.version ?? 1) + 1;
       quote.state = "Koncept";
+      // The new version starts with the same prices, so also with the same discount.
+      if (discount)
+        quote.discounts!.push({ ...discount, version: quote.version });
       log(`Vytvořena revize ${quote.version}${demo}`);
       break;
+    }
     case "confirm":
       if (order && quote.state === "Zakázka potvrzena") return state;
       if (quote.state !== "Nabídka odeslána" || order)

@@ -100,7 +100,10 @@ export function CaseDocuments({
             {quote.approvedRevisions.map((revision) => (
               <p key={revision.version}>
                 Revize {revision.version}:{" "}
-                {formatMoney(caseTotals(revision).gross)} s DPH
+                {formatMoney(
+                  caseTotals({ ...revision, discounts: quote.discounts }).gross,
+                )}{" "}
+                s DPH
               </p>
             ))}
           </div>
