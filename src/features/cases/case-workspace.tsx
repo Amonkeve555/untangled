@@ -115,30 +115,22 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
   const waiting = useRef<
     Record<
       string,
-      {
-        command: CaseCommand;
-        timer: ReturnType<typeof setTimeout>;
-        settle(save: boolean): void;
-      }
+      { timer: ReturnType<typeof setTimeout>; settle(save: boolean): void }
     >
   >({});
-  const saveNow = useRef(repository.executeCase);
-  useEffect(() => {
-    saveNow.current = repository.executeCase;
-  });
-  const flush = () => {
+  const saveNow = () => {
     for (const [key, item] of Object.entries(waiting.current)) {
       clearTimeout(item.timer);
       delete waiting.current[key];
-      void saveNow.current(item.command);
+      item.settle(true);
     }
   };
   // Leaving the page right after typing saves the text instead of dropping it.
-  useEffect(() => flush, []);
+  useEffect(() => saveNow, []);
   useEffect(() => {
     if (!dirty) return;
     const leave = (event: BeforeUnloadEvent) => {
-      flush();
+      saveNow();
       event.preventDefault();
       event.returnValue = "";
     };
@@ -201,10 +193,13 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
       repository.cloud &&
       ["reply", "notes", "place"].includes(command.kind)
     ) {
-      waiting.current[key]?.settle(false);
+      const typing = waiting.current[key];
+      if (typing) {
+        clearTimeout(typing.timer);
+        typing.settle(false);
+      }
       const paused = await new Promise<boolean>((settle) => {
         waiting.current[key] = {
-          command,
           settle,
           timer: setTimeout(() => {
             delete waiting.current[key];

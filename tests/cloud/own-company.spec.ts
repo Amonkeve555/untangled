@@ -125,6 +125,15 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
     "Dobrý den, ozveme se zítra.",
   );
 
+  // Leaving the order right after typing still saves the last words.
+  await reply.pressSequentially(" Děkujeme.", { delay: 5 });
+  await page.locator("aside").getByRole("link", { name: "Sklad" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
+  await expect
+    .poll(async () => (await workspace(page)).state.mails[0].draft)
+    .toBe("Dobrý den, ozveme se zítra. Děkujeme.");
+  await page.goto("/cases/N-1001");
+
   await page.getByRole("tab", { name: "Kalkulace", exact: true }).click();
   await page
     .getByRole("button", { name: "Schválit nabídku", exact: true })
