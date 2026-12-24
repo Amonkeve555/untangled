@@ -1,4 +1,5 @@
 "use client";
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { AppShell, type WorkspaceSection } from "@/components/app-shell";
@@ -24,6 +25,10 @@ import { WorkspaceHistory } from "@/features/settings/history";
 import { CompanyDocuments } from "@/features/settings/documents";
 import { AccessReviewSettings } from "@/features/settings/access-review";
 import { CompanySettings } from "@/features/settings/company";
+// The texts grow with every release and few people open them.
+const News = dynamic(() =>
+  import("@/features/settings/news").then((module) => module.News),
+);
 export function Workspace({
   section = "overview",
   quoteId,
@@ -112,6 +117,8 @@ export function Workspace({
               <Settings />
             ) : section === "company" ? (
               <CompanySettings />
+            ) : section === "news" ? (
+              <News />
             ) : section === "actions" ? (
               <ActionSettings />
             ) : section === "access" ? (

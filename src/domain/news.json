@@ -1,0 +1,327 @@
+[
+  {
+    "version": "0.19.0",
+    "date": "24. 12. 2026",
+    "summary": "E-mail vyřízený po telefonu zmizí jedním klikem a zákazníkovi, který mlčí, připomenete nabídku.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Vyřízeno bez odpovědi.",
+            "text": "Když věc vyřešíte třeba po telefonu, označíte e-mail na Přehledu nebo v E-mailech jako vyřízený. Zmizí celá konverzace a jde vrátit zpět. Jakmile zákazník znovu napíše, objeví se zase."
+          },
+          {
+            "lead": "Připomínka nabídky.",
+            "text": "Když se 5 dní nikdo neozve, čeká u nabídky předepsaný e-mail s původním PDF v příloze. Odejde až po vaší kontrole. Když zákazníkovi místo toho zavoláte, jen to zapíšete."
+          },
+          {
+            "lead": "Soubory u zakázky z nabídky.",
+            "text": "Výkresy, fotky a dodací listy nahrajete přímo na záložce Dokumenty. Dřív se ukládal jen název."
+          },
+          {
+            "lead": "Co je nového.",
+            "text": "V Nastavení najdete číslo verze a tento seznam změn."
+          }
+        ]
+      },
+      {
+        "title": "Změněno",
+        "items": [
+          {
+            "lead": "",
+            "text": "Připomenutí nabídky se počítá od poslední zprávy mezi vámi a zákazníkem. Dřív se počítalo od odeslání, i když zákazník mezitím odpověděl."
+          },
+          {
+            "lead": "",
+            "text": "Filtr „Vyřízené“ v E-mailech ukazuje odpovězené i ručně vyřízené zprávy."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.18.0",
+    "date": "24. 12. 2026",
+    "summary": "AI přečte e-mail od zákazníka a připraví položky do kalkulace.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Položky z e-mailu přes AI.",
+            "text": "V rozpracované kalkulaci stiskněte „Navrhnout položky“. AI projde zprávy zákazníka a nabídne zboží z vašeho skladu s množstvím a důvodem, místo dodání, co ve skladu chybí a na co se doptat. Do kalkulace se dostane jen to, co zaškrtnete. Ceny se berou z vašeho ceníku, AI je nevidí ani nenavrhuje."
+          }
+        ]
+      },
+      {
+        "title": "Opraveno",
+        "items": [
+          {
+            "lead": "",
+            "text": "Odkazy v kalkulaci a v okně pro odeslání nabídky mají barvu aplikace."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.17.0",
+    "date": "24. 12. 2026",
+    "summary": "Přehled odpovídá na otázky, kolik peněz je v práci, co hoří a co vyfakturovat.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Peníze a termíny nahoře.",
+            "text": "Místo čtyř počtů je vidět, za kolik máte rozpracováno, kolik je v nabídkách u zákazníků, co je po termínu a co je k fakturaci. Každá karta otevře svůj seznam."
+          },
+          {
+            "lead": "Režim řidiče z Přehledu.",
+            "text": "Když dnes jede trasa, řidič ji otevře jedním klepnutím."
+          },
+          {
+            "lead": "První kroky nové firmy.",
+            "text": "Majitel nové firmy vidí čtyři kroky k první nabídce: údaje firmy, e-mail, zboží, kalkulace. Odškrtávají se samy a jdou skrýt."
+          },
+          {
+            "lead": "Seznam zakázek",
+            "text": "umí zobrazit rozpracované zakázky a ty, které jsou po termínu nebo mají termín do 2 dnů."
+          }
+        ]
+      },
+      {
+        "title": "Změněno",
+        "items": [
+          {
+            "lead": "Jedna konverzace, jeden řádek.",
+            "text": "Když zákazník napíše třikrát, je na Přehledu jednou, s počtem zpráv a číslem kalkulace. Jedna odpověď nebo odeslaná nabídka vyřídí celou konverzaci."
+          },
+          {
+            "lead": "",
+            "text": "Počty zásob, zastávek a otevřených případů zůstaly na Přehledu níž."
+          }
+        ]
+      },
+      {
+        "title": "Opraveno",
+        "items": [
+          {
+            "lead": "",
+            "text": "Doprava a rozvozy vlastní firmy se počítaly ze Sivic, dokud si firma nenastavila místo výjezdu. Teď se počítají z adresy firmy."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.16.0",
+    "date": "24. 12. 2026",
+    "summary": "Hotová práce se neztratí bez faktury a samostatná zakázka má svou cenu.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Hlídání fakturace.",
+            "text": "Doručená zakázka zůstane na Přehledu s krokem „Vyfakturovat“, dokud u ní neoznačíte, že je faktura hotová (datum a číslo), nebo že se nefakturuje. Faktury dál vystavujete ve svém účetním programu, tady je jen poznámka."
+          },
+          {
+            "lead": "Cena samostatné zakázky.",
+            "text": "Zadáte ji při zakládání nebo později v detailu. Počítá se do rozpracovaných peněz na Přehledu i v Průběhu zakázek."
+          },
+          {
+            "lead": "Seznam zakázek",
+            "text": "má sloupec s cenou, počet zakázek k fakturaci a filtr „K fakturaci“."
+          },
+          {
+            "lead": "Asistent",
+            "text": "odpoví na otázku, co je potřeba vyfakturovat."
+          }
+        ]
+      },
+      {
+        "title": "Změněno",
+        "items": [
+          {
+            "lead": "",
+            "text": "Částka „Rozpracováno“ na Přehledu počítá jen zakázky, které ještě nejsou doručené."
+          },
+          {
+            "lead": "",
+            "text": "Změna termínu u zakázky z nabídky je vidět v její historii."
+          }
+        ]
+      },
+      {
+        "title": "Opraveno",
+        "items": [
+          {
+            "lead": "",
+            "text": "„Vymazat pracovní data“ už nesmaže údaje firmy."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.15.0",
+    "date": "24. 12. 2026",
+    "summary": "Zákazník dostane opravdovou nabídku: PDF s údaji vaší firmy, odeslané z vaší schránky.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Údaje firmy",
+            "text": "v Nastavení: název, adresa, IČO, DIČ, kontakty, platnost nabídky a text pod cenami. Vzor v PDF si stáhnete hned tam."
+          },
+          {
+            "lead": "Nabídka v PDF.",
+            "text": "Stáhnete ji z kalkulace i z dokumentů zakázky. Nákupní ceny, marže ani interní poznámky v ní nejsou. Neschválená nabídka je označená jako návrh, nabídka z ukázkového e-mailu jako ukázka."
+          },
+          {
+            "lead": "Odeslání zákazníkovi.",
+            "text": "Po schválení otevřete náhled, zkontrolujete adresáta, text i přiložené PDF a teprve pak odešlete. Jedna schválená verze odejde nejvýš jednou."
+          },
+          {
+            "lead": "Předal(a) jsem ji jinak.",
+            "text": "Když nabídku předáte osobně nebo jinou cestou, jen to zapíšete."
+          },
+          {
+            "lead": "Zákazník na nabídce.",
+            "text": "Jméno zákazníka jde před prvním schválením opravit."
+          }
+        ]
+      },
+      {
+        "title": "Změněno",
+        "items": [
+          {
+            "lead": "",
+            "text": "Schválení nabídky jen uzamkne ceny. Dokud nabídka opravdu neodejde, píše se u ní „Nabídka schválena“ a další krok je „Odeslat nabídku“. Připomenutí se počítá od skutečného odeslání."
+          },
+          {
+            "lead": "",
+            "text": "Místo HTML souboru s označením demo se stahuje PDF."
+          },
+          {
+            "lead": "",
+            "text": "Částky s haléři mají vždy dvě desetinná místa (24 538,80 Kč)."
+          }
+        ]
+      },
+      {
+        "title": "Opraveno",
+        "items": [
+          {
+            "lead": "",
+            "text": "V kalkulaci na běžném monitoru je vidět i křížek pro smazání řádku."
+          },
+          { "lead": "", "text": "Tlačítka v Nastavení se nelepí na sebe." }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.14.1",
+    "date": "24. 12. 2026",
+    "summary": "Vlastní firma projde celou cestu od poptávky po doručení. Dřív končila hned u kalkulace.",
+    "groups": [
+      {
+        "title": "Opraveno",
+        "items": [
+          {
+            "lead": "Kalkulace ve vlastní firmě.",
+            "text": "Tlačítko „Vytvořit kalkulaci“ u e-mailu končilo chybou, protože do kalkulace vkládalo dopravu z ukázkového ceníku. Kalkulace ze skutečného e-mailu teď začíná prázdná a přidáváte do ní zboží ze svého skladu."
+          },
+          {
+            "lead": "Odpověď v zakázce.",
+            "text": "Na záložce Komunikace se skutečný e-mail opravdu odešle z vaší schránky, vždy až po potvrzení. Dřív se jen označil jako odeslaný. E-maily, které se tak označily omylem, se vrátí na Přehled mezi nevyřízené."
+          },
+          {
+            "lead": "Texty o ukázce.",
+            "text": "Vlastní firma už nevidí „Demo prostředí“, „(demo)“ ani výzvu, ať zadává jen fiktivní data."
+          },
+          {
+            "lead": "Vymazání dat firmy.",
+            "text": "„Vymazat pracovní data“ selhalo, jakmile měla firma nějaké zboží. Okno teď také jasně říká, že smazaná data nejde vrátit."
+          },
+          {
+            "lead": "Čísla zakázek.",
+            "text": "Druhá zakázka vlastní firmy dostávala číslo Z-1042 místo Z-2."
+          },
+          {
+            "lead": "Nákup.",
+            "text": "Stránka Nákup po příjmu zboží tvrdila, že se sklad nezměnil. Teď hlásí, co se opravdu stalo. Formulář nového nákupu nabízí vaše zboží, ne ukázkové prkno."
+          },
+          {
+            "lead": "Chybové hlášky.",
+            "text": "Odmítnutá změna už nezamkne celou aplikaci do obnovení stránky."
+          }
+        ]
+      },
+      {
+        "title": "Nové",
+        "items": [
+          { "lead": "", "text": "Každé vydání má číslo a tento seznam změn." }
+        ]
+      }
+    ]
+  },
+  {
+    "version": "0.14.0",
+    "date": "24. 12. 2026",
+    "summary": "První číslované vydání. Starší práce je v historii Gitu.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Přehled",
+            "text": "ukazuje nejnaléhavější e-maily, další krok u každé zakázky a dnešní provoz."
+          },
+          {
+            "lead": "Varování u dnešní trasy",
+            "text": ", když je v ní potřeba něco opravit."
+          },
+          {
+            "lead": "Stáří e-mailů a nabídek",
+            "text": ": je vidět, jak dlouho kdo čeká."
+          },
+          {
+            "lead": "Termín dodání",
+            "text": "u zakázky a sloupec Termín v seznamu zakázek."
+          },
+          { "lead": "Asistent", "text": "vyjmenuje konkrétní dnešní úkoly." },
+          {
+            "lead": "Automatické testy",
+            "text": "na GitHubu zkontrolují každou změnu."
+          }
+        ]
+      },
+      {
+        "title": "Opraveno",
+        "items": [
+          {
+            "lead": "",
+            "text": "Stejný „Další krok“ na Přehledu i v detailu zakázky."
+          },
+          {
+            "lead": "",
+            "text": "V Průběhu zakázek je jméno odesílatele místo celé adresy."
+          },
+          {
+            "lead": "",
+            "text": "Název a iniciály firmy v menu sedí už při načítání stránky."
+          },
+          {
+            "lead": "",
+            "text": "Po příjmu nákupu v zakázce se hlásí, že se množství přičetlo na sklad."
+          }
+        ]
+      }
+    ]
+  }
+]

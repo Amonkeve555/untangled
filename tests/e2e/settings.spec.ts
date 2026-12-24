@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { createDemoState } from "../../src/demo/schema";
 import { applyInventoryCommand } from "../../src/domain/inventory";
+import { version } from "../../package.json";
 const key = "businessHubV08Demo";
 const seed = () =>
   applyInventoryCommand(createDemoState(), {
@@ -241,4 +242,36 @@ test("changed snapshots and failed resets never clear data or claim success", as
           .length,
     ),
   ).toBe(1);
+});
+
+test("settings show the version of the app and what each release brought", async ({
+  page,
+}) => {
+  await page.goto("/settings");
+  await page
+    .getByRole("link", { name: `Co je nového ve verzi ${version}` })
+    .click();
+  await expect(page).toHaveURL(/\/settings\/news$/);
+  const releases = page.locator(".news details");
+  const newest = releases.first(),
+    older = releases.nth(1);
+  await expect(newest).toHaveAttribute("open", "");
+  await expect(newest).toContainText(`Verze ${version}`);
+  await expect(older.getByRole("list").first()).toBeHidden();
+  await older.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await expect(older.getByRole("list").first()).toBeVisible();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(page).toHaveTitle("Untangle | Pracovní prostor");
+    expect(
+      (await new AxeBuilder({ page }).exclude(".skip-link").analyze())
+        .violations,
+    ).toEqual([]);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  }
 });

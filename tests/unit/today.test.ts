@@ -8,11 +8,13 @@ import {
 } from "../../src/demo/schema";
 import { getProducts, normalizeCaseState } from "../../src/demo/case-adapter";
 import { saveCompanyProfile } from "../../src/domain/company";
+import { setConversationHandled } from "../../src/domain/conversations";
 import {
   attentionMails,
   dashboardFigures,
   dashboardSummary,
   operationsSummary,
+  pipelineRows,
 } from "../../src/domain/dashboard";
 import {
   applyRunCommand,
@@ -20,6 +22,14 @@ import {
   defaultDepot,
 } from "../../src/domain/delivery-runs";
 import { firstSteps, firstStepsVisible } from "../../src/domain/first-steps";
+import {
+  filterMails,
+  isHandled,
+  isUnread,
+  markMailRead,
+  setMailPriority,
+  todoMails,
+} from "../../src/domain/mail-flags";
 import { filterOrders, isOrderView } from "../../src/domain/orders";
 import { formatWholeMoney } from "../../src/domain/totals";
 import {
@@ -143,6 +153,76 @@ test("an offer answers its conversation until the customer writes again", () => 
       row.quoteId,
     ]),
     [["imap-b", 1, "N-1001"]],
+  );
+});
+
+test("one click settles a conversation without a reply until the customer writes again", () => {
+  const thread = [
+    mail("a", "19", { inquiry: true }),
+    mail("b", "20", { subject: "Re: Pergola 4 × 3 m", priority: "high" }),
+    mail("c", "23", { subject: "RE: Pergola 4 × 3 m", read: false }),
+  ];
+  const other = mail("d", "24", { subject: "Faktura", read: false });
+  const state = withMails([...thread, other]);
+  const waiting = (value: DemoState) =>
+    attentionMails(value, today).map((row) => row.id);
+  const inquiries = (value: DemoState) =>
+    pipelineRows(value).filter((row) => row.stage === 0).length;
+  assert.deepEqual(waiting(state), ["imap-c", "imap-d"]);
+  assert.equal(inquiries(state), 1);
+
+  const now = new Date("2026-12-24T10:00:00.000Z");
+  const settled = setConversationHandled(state, "imap-c", true, now);
+  assert.deepEqual(waiting(settled), ["imap-d"]);
+  assert.equal(dashboardSummary(settled).pending, 1);
+  assert.equal(inquiries(settled), 0, "no calculation will follow");
+  assert.deepEqual(settled.mails.map(isHandled), [true, true, true, false]);
+  assert.equal(isUnread(settled.mails[2]), false);
+  assert.deepEqual(todoMails(settled.mails), []);
+  const list = (value: DemoState, handled: "open" | "done") =>
+    filterMails(value.mails, { handled }).map((item) => item.id);
+  assert.deepEqual(list(settled, "open"), ["imap-d"]);
+  assert.deepEqual(list(settled, "done"), ["imap-a", "imap-b", "imap-c"]);
+  // The mark is one of the extra fields, so it needs no migration.
+  assert.deepEqual(
+    fromBusinessRecords(toBusinessRecords(settled)).mails,
+    settled.mails,
+  );
+
+  // Only the messages known at that moment are settled.
+  const next = withMails([
+    ...settled.mails,
+    mail("e", "24", { subject: "Re: Pergola 4 × 3 m", read: false }),
+  ]);
+  assert.deepEqual(
+    attentionMails(next, today)
+      .filter((row) => row.id !== "imap-d")
+      .map((row) => [row.id, row.count, row.days]),
+    [["imap-e", 1, 0]],
+  );
+
+  // Marking a settled message unread or urgent means handling it again.
+  for (const again of [
+    markMailRead(settled, "imap-b", false),
+    setMailPriority(settled, "imap-b", "high"),
+  ])
+    assert.deepEqual(again.mails.map(isHandled), [true, false, true, false]);
+  assert.ok(isHandled(markMailRead(settled, "imap-b", true).mails[1]));
+
+  // Taking it back restores the conversation exactly as it was.
+  assert.deepEqual(setConversationHandled(settled, "imap-a", false), state);
+  assert.throws(
+    () => setConversationHandled(state, "imap-gone", true),
+    /není dostupná/,
+  );
+  // A message with a reply keeps its own mark.
+  const replied = withMails([
+    { ...thread[0], sent: true, sentAt: "2026-12-19T12:00:00.000Z" },
+    thread[2],
+  ]);
+  assert.deepEqual(
+    setConversationHandled(replied, "imap-c", true, now).mails.map(isHandled),
+    [false, true],
   );
 });
 

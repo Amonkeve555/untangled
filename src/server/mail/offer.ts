@@ -7,6 +7,8 @@ import {
   offerFingerprint,
   offerSent,
   recordOffer,
+  recordReminder,
+  remindableOffer,
   sendableOffer,
 } from "@/domain/offer";
 import { offerPdf } from "@/domain/offer-pdf";
@@ -19,14 +21,22 @@ import { classifySmtpError, MailSendError } from "./smtp";
 const sha256 = (value: unknown) =>
   createHash("sha256").update(JSON.stringify(value)).digest("hex");
 /**
- * Ledger key of one approved version of an offer. The ledger accepts messages that do not
- * reply to a received one only under a "notice-" key (migration delivery_notice_send).
+ * Ledger key of one approved version of an offer, or of one of its reminders. The ledger
+ * accepts messages that do not reply to a received one only under a "notice-" key
+ * (migration delivery_notice_send).
  */
 export const offerKey = (
   quoteId: string,
   version: number,
   approvedAt: string,
-) => `notice-${sha256(["offer", quoteId, version, approvedAt]).slice(0, 40)}`;
+  reminder?: number,
+) =>
+  `notice-${sha256([
+    ...(reminder ? ["offer-reminder", reminder] : ["offer"]),
+    quoteId,
+    version,
+    approvedAt,
+  ]).slice(0, 40)}`;
 
 type Input<Kind extends MailCommand["kind"]> = {
   scope: WorkspaceScope;
@@ -36,9 +46,10 @@ type Input<Kind extends MailCommand["kind"]> = {
 };
 
 /**
- * Sends the reviewed offer as a reply in the inquiry's conversation. The server builds the
- * document from the approved version itself and refuses anything that differs from what the
- * person saw. The send is reserved first, so one version never goes out twice.
+ * Sends the reviewed offer, or a reminder of it with the same document, as a reply in the
+ * inquiry's conversation. The server builds the document from the approved version itself and
+ * refuses anything that differs from what the person saw. The send is reserved first, so one
+ * version and each of its reminders never go out twice.
  */
 export async function sendOffer(
   deps: MailDependencies,
@@ -55,7 +66,9 @@ export async function sendOffer(
     command.quoteId,
     command.version,
   );
-  if (offerSent(quote))
+  const { reminder } = command;
+  if (reminder) remindableOffer(quote, reminder);
+  else if (offerSent(quote))
     throw new Error("Tato verze nabídky už zákazníkovi odešla.");
   const envelope = replyEnvelope(state, mail.id);
   if (!envelope)
@@ -82,22 +95,30 @@ export async function sendOffer(
   };
   const at = new Date().toISOString();
   const sent = () =>
-    recordOffer(
-      state,
-      quote.id,
-      {
-        version: command.version,
-        at,
-        via: "mail",
-        to: envelope.to,
-        body: command.body,
-        file: { name: file.name, size: file.content.length },
-      },
-      workspaceName,
-    );
+    reminder
+      ? recordReminder(state, quote.id, {
+          version: command.version,
+          reminder,
+          at,
+          to: envelope.to,
+          body: command.body,
+        })
+      : recordOffer(
+          state,
+          quote.id,
+          {
+            version: command.version,
+            at,
+            via: "mail",
+            to: envelope.to,
+            body: command.body,
+            file: { name: file.name, size: file.content.length },
+          },
+          workspaceName,
+        );
   const begun = beginResult.parse(
     await deps.credentials.beginSend(scope, {
-      mailId: offerKey(quote.id, command.version, approvedAt),
+      mailId: offerKey(quote.id, command.version, approvedAt, reminder),
       mailboxId: envelope.mailboxId,
       payloadHash: sha256([
         envelope.mailboxId,
@@ -114,14 +135,18 @@ export async function sendOffer(
   if (begun.status === "sent") {
     // It left earlier and only the save after it failed: record it, never send again.
     if (!begun.sameContent)
-      throw new Error("Tato verze nabídky už odešla s jiným textem.");
+      throw new Error(
+        reminder
+          ? "Tato připomínka už odešla s jiným textem."
+          : "Tato verze nabídky už odešla s jiným textem.",
+      );
     return { state: sent(), report: { send: "sent", repeated: true } };
   }
   if (begun.status === "limit")
     throw new Error("Denní limit 100 odeslaných e-mailů je vyčerpán.");
   if (begun.status !== "new" || begun.id === undefined)
     throw new Error(
-      "Předchozí odeslání nabídky nemá potvrzený výsledek. Zkontrolujte složku Odeslané ve své schránce a výsledek potvrďte.",
+      "Předchozí odeslání nemá potvrzený výsledek. Zkontrolujte složku Odeslané ve své schránce a výsledek potvrďte.",
     );
   const box = (state.mailboxes ?? []).find(
     (item) => item.id === envelope.mailboxId,
@@ -181,22 +206,19 @@ export async function recordSentOffer(
   try {
     await deps.credentials.resolveSend(
       scope,
-      offerKey(quote.id, command.version, approvedAt),
+      offerKey(quote.id, command.version, approvedAt, command.reminder),
       command.outcome,
     );
   } catch {
     throw new Error("Není co potvrzovat. Obnovte stránku.");
   }
   if (command.outcome === "failed") return state;
-  return recordOffer(
-    state,
-    quote.id,
-    {
-      version: command.version,
-      at: new Date().toISOString(),
-      via: "mail",
-      to: replyEnvelope(state, mail.id)?.to,
-    },
-    workspaceName,
-  );
+  const sent = {
+    version: command.version,
+    at: new Date().toISOString(),
+    to: replyEnvelope(state, mail.id)?.to,
+  };
+  return command.reminder
+    ? recordReminder(state, quote.id, { ...sent, reminder: command.reminder })
+    : recordOffer(state, quote.id, { ...sent, via: "mail" }, workspaceName);
 }

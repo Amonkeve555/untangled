@@ -138,6 +138,19 @@ export const offerRecordSchema = z
     validUntil: z.string().max(10).optional(),
     /** The company details printed on that document. */
     supplier: companyProfileSchema.optional(),
+    /** Later e-mails asking the customer about this offer, oldest first. */
+    reminders: z
+      .array(
+        z
+          .object({
+            at: z.string().max(40),
+            to: z.string().max(320).optional(),
+            body: z.string().max(20000).optional(),
+          })
+          .passthrough(),
+      )
+      .max(50)
+      .optional(),
   })
   .passthrough();
 const quote = z

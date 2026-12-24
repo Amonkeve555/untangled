@@ -98,8 +98,15 @@ test("list: inquiry icon, filters and bulk actions on real mail", async ({
     .getByRole("button", { name: "Vše" })
     .click();
   await page.locator("h2", { hasText: "Zprávy" }).click();
-  // Bulk delete two from the app only.
   await page.getByRole("button", { name: "Zrušit výběr" }).click();
+  // Settled without a reply: the whole conversation leaves the open ones.
+  await page.getByLabel("Vybrat: Newsletter prosinec").check();
+  await page.getByRole("button", { name: "Vyřízeno", exact: true }).click();
+  await expect(row("Newsletter prosinec").locator(".mail-state")).toHaveText(
+    "Vyřízeno",
+  );
+  await page.getByRole("button", { name: "Zrušit výběr" }).click();
+  // Bulk delete two from the app only.
   await page.getByLabel("Vybrat: Newsletter prosinec").check();
   await page.getByLabel("Vybrat: Faktura 2026-12").check();
   await page.getByRole("button", { name: "Smazat…" }).click();

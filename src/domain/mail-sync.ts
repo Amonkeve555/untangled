@@ -117,6 +117,8 @@ export const mailCommandSchema = z.discriminatedUnion("kind", [
       body: z.string().trim().min(1).max(20000),
       /** Fingerprint of the reviewed document (`offerFingerprint`). */
       content: z.string().regex(/^[0-9a-f]{64}$/),
+      /** Order of a reminder of an offer that already left; missing for the offer itself. */
+      reminder: z.number().int().min(1).max(50).optional(),
     })
     .strict(),
   z
@@ -124,6 +126,7 @@ export const mailCommandSchema = z.discriminatedUnion("kind", [
       kind: z.literal("mail-offer-resolve"),
       quoteId: z.string().regex(/^[A-Za-z0-9_-]{1,120}$/),
       version: z.number().int().positive(),
+      reminder: z.number().int().min(1).max(50).optional(),
       outcome: z.enum(["sent", "failed"]),
     })
     .strict(),

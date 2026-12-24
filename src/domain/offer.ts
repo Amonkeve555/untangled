@@ -143,7 +143,9 @@ const fileMarks: Record<string, string> = {
   [SAMPLE_MARK]: "-ukazka",
   [DRAFT_MARK]: "-navrh",
 };
-export const offerFileName = (content: OfferContent) =>
+export const offerFileName = (
+  content: Pick<OfferContent, "number" | "version" | "mark">,
+) =>
   `Nabidka-${content.number}${content.version > 1 ? `-revize-${content.version}` : ""}${fileMarks[content.mark] ?? ""}.pdf`;
 
 export const offerDay = (date: string) =>
@@ -159,6 +161,28 @@ export function offerMessage(content: OfferContent) {
     `v příloze posíláme ${content.version > 1 ? "upravenou " : ""}cenovou nabídku ${content.number}. Celková cena je ${formatMoney(content.gross)} včetně DPH a nabídka platí do ${offerDay(content.validUntil)}.`,
     "",
     "Pokud vám vyhovuje, stačí odpovědět na tento e-mail.",
+    "",
+    "S pozdravem",
+    content.supplier.name,
+    ...(content.supplier.phone ? [content.supplier.phone] : []),
+  ].join("\n");
+}
+
+/** Suggested text that asks about an offer nobody answered; the person edits it before sending. */
+export function reminderMessage(
+  content: OfferContent,
+  sentAt: string,
+  today = pragueDate(),
+) {
+  const until = offerDay(content.validUntil);
+  return [
+    "Dobrý den,",
+    "",
+    `dne ${offerDay(pragueDate(new Date(sentAt)))} jste od nás dostali cenovou nabídku ${content.number} na ${formatMoney(content.gross)} včetně DPH. Vyhovuje vám, nebo na ní máme něco upravit?`,
+    "",
+    content.validUntil < today
+      ? `Nabídka platila do ${until}, pro připomenutí ji posíláme znovu v příloze. Pokud máte zájem, dejte nám vědět a potvrdíme vám aktuální cenu.`
+      : `Nabídka platí do ${until}. Pro jistotu ji posíláme znovu v příloze.`,
     "",
     "S pozdravem",
     content.supplier.name,
@@ -256,20 +280,105 @@ export function recordOffer(
     : state;
 }
 
-/** Offers e-mailed in the conversations of `mails`, except those that are the reply itself. */
+/** The offer waits for an answer and this is its next reminder; throws otherwise. */
+export function remindableOffer(quote: DemoQuote, reminder: number) {
+  const sent = offerSent(quote);
+  if (
+    !sent ||
+    quote.state !== "Nabídka odeslána" ||
+    reminder !== (sent.reminders?.length ?? 0) + 1
+  )
+    throw new Error("Nabídka se mezitím změnila. Zkontrolujte ji znovu.");
+  return sent;
+}
+
+/** Records a reminder of the current offer; without a recipient it happened outside the app. */
+export function recordReminder(
+  source: DemoState,
+  quoteId: string,
+  sent: {
+    version: number;
+    reminder: number;
+    at: string;
+    to?: string;
+    body?: string;
+  },
+): DemoState {
+  const { quote } = sendableOffer(source, quoteId, sent.version);
+  const offer = remindableOffer(quote, sent.reminder);
+  return {
+    ...source,
+    quotes: source.quotes.map((item) =>
+      item.id === quoteId
+        ? {
+            ...item,
+            offers: item.offers!.map((entry) =>
+              entry.version === offer.version && entry.at === offer.at
+                ? {
+                    ...entry,
+                    reminders: [
+                      ...(entry.reminders ?? []),
+                      {
+                        at: sent.at,
+                        ...(sent.to ? { to: sent.to } : {}),
+                        ...(sent.body ? { body: sent.body } : {}),
+                      },
+                    ],
+                  }
+                : entry,
+            ),
+            events: [
+              ...(item.events ?? []),
+              {
+                text: sent.to
+                  ? `Připomínka nabídky odeslána na ${sent.to}`
+                  : "Nabídka připomenuta mimo aplikaci",
+                date: new Date(sent.at).toLocaleString("cs-CZ", {
+                  timeZone: "Europe/Prague",
+                }),
+              },
+            ],
+          }
+        : item,
+    ),
+  };
+}
+
+/** Offers and reminders e-mailed in the conversations of `mails`, except the reply itself. */
 export function sentOffers(state: DemoState, mails: DemoState["mails"]) {
   return state.quotes.flatMap((quote) => {
     const mail = mails.find((item) => item.id === quote.mailId);
     if (!mail) return [];
-    return (quote.offers ?? [])
-      .filter((offer) => offer.via === "mail" && offer.at !== replySentAt(mail))
-      .map((offer) => ({
-        id: `${quote.id}-${offer.version}`,
-        title: `Nabídka ${quote.id}`,
-        at: offer.at,
-        body: offer.body ?? "",
-        file: offer.file ?? null,
-      }));
+    return (quote.offers ?? []).flatMap((offer) => [
+      ...(offer.via === "mail" && offer.at !== replySentAt(mail)
+        ? [
+            {
+              id: `${quote.id}-${offer.version}`,
+              title: `Nabídka ${quote.id}`,
+              at: offer.at,
+              body: offer.body ?? "",
+              file: offer.file ?? null,
+            },
+          ]
+        : []),
+      ...(offer.reminders ?? []).flatMap((reminder, index) =>
+        reminder.to
+          ? [
+              {
+                id: `${quote.id}-${offer.version}-reminder-${index + 1}`,
+                title: `Připomínka nabídky ${quote.id}`,
+                at: reminder.at,
+                body: reminder.body ?? "",
+                file: offerFileName({
+                  number: quote.id,
+                  version: offer.version,
+                  mark: "",
+                }),
+              },
+            ]
+          : [],
+      ),
+    ]);
   });
 }
 export type SentOffer = ReturnType<typeof sentOffers>[number];

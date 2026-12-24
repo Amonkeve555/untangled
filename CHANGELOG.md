@@ -2,6 +2,24 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.19.0 – 24. 12. 2026
+
+E-mail vyřízený po telefonu zmizí jedním klikem a zákazníkovi, který mlčí, připomenete nabídku.
+
+### Nové
+
+- **Vyřízeno bez odpovědi.** Když věc vyřešíte třeba po telefonu, označíte e-mail na Přehledu nebo v E-mailech jako vyřízený. Zmizí celá konverzace a jde vrátit zpět. Jakmile zákazník znovu napíše, objeví se zase.
+- **Připomínka nabídky.** Když se 5 dní nikdo neozve, čeká u nabídky předepsaný e-mail s původním PDF v příloze. Odejde až po vaší kontrole. Když zákazníkovi místo toho zavoláte, jen to zapíšete.
+- **Soubory u zakázky z nabídky.** Výkresy, fotky a dodací listy nahrajete přímo na záložce Dokumenty. Dřív se ukládal jen název.
+- **Co je nového.** V Nastavení najdete číslo verze a tento seznam změn.
+
+### Změněno
+
+- Připomenutí nabídky se počítá od poslední zprávy mezi vámi a zákazníkem. Dřív se počítalo od odeslání, i když zákazník mezitím odpověděl.
+- Filtr „Vyřízené“ v E-mailech ukazuje odpovězené i ručně vyřízené zprávy.
+
+Názvy příloh zapsané dřív zůstaly v dokumentech zakázky. Databáze se nemění, dá se vrátit na 0.18.0.
+
 ## 0.18.0 – 24. 12. 2026
 
 AI přečte e-mail od zákazníka a připraví položky do kalkulace.

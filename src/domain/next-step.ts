@@ -1,6 +1,7 @@
 import { orderIsPlanned } from "@/demo/case-adapter";
 import type { DemoQuote, DemoState } from "@/demo/schema";
 import { invoiceState } from "./billing";
+import { lastContact } from "./conversations";
 import { runOfStop } from "./delivery-runs";
 import { isRealOffer, offerSent } from "./offer";
 
@@ -46,6 +47,15 @@ export function quoteAge(quote: DemoQuote, today: string) {
     (item) => item.version === (quote.version ?? 1),
   );
   return daysSince(revision?.approvedAt, today);
+}
+
+/** The offer waits and nobody has written for long enough, see `lastContact`. */
+export function reminderDue(state: DemoState, quote: DemoQuote, today: string) {
+  const long = (days: number | null) => (days ?? 0) >= QUOTE_REMINDER_DAYS;
+  // The conversation is read only for the few offers that are old enough.
+  if (!long(quoteAge(quote, today))) return false;
+  const contact = lastContact(state, quote);
+  return !contact || long(daysSince(new Date(contact).toISOString(), today));
 }
 
 export interface DueInfo {
@@ -105,7 +115,7 @@ export function nextStep(
     // Approved prices do not help a customer who has not seen them yet.
     if (isRealOffer(quote) && !offerSent(quote))
       return step(5, "Odeslat nabídku", "calculation");
-    return (quoteAge(quote, today) ?? 0) >= QUOTE_REMINDER_DAYS
+    return reminderDue(state, quote, today)
       ? step(5, "Připomenout nabídku", "calculation")
       : step(12, "Čeká na potvrzení zákazníka", "calculation", true);
   }

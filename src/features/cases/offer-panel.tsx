@@ -5,7 +5,9 @@ import type { CaseViewProps } from "./types";
 import { Button } from "@/components/ui";
 import { useDemoRepository } from "@/demo/repository";
 import { missingCompanyDetails } from "@/domain/company";
+import { pragueDate } from "@/domain/dates";
 import { replyEnvelope } from "@/domain/mail-sync";
+import { reminderDue } from "@/domain/next-step";
 import { offerContent, offerDay, offerSent } from "@/domain/offer";
 import { downloadOffer } from "./offer-file";
 import { OfferSend } from "./offer-send";
@@ -31,6 +33,9 @@ export function OfferPanel({
   const approved = quote.state !== "Koncept",
     confirmed = quote.state === "Zakázka potvrzena";
   const sent = offerSent(quote);
+  const waits = !!sent && quote.state === "Nabídka odeslána";
+  const reminders = sent?.reminders ?? [];
+  const remindNow = waits && reminderDue(state, quote, pragueDate());
   const live = !!replyEnvelope(state, mail.id);
   const missing = missingCompanyDetails(state);
   const canSend = repository.role === "owner" || repository.role === "operator";
@@ -46,19 +51,19 @@ export function OfferPanel({
       setPreparing(false);
     }
   };
+  const time = (at: string) =>
+    new Date(at).toLocaleString("cs-CZ", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Europe/Prague",
+    });
   return (
     <div className="offer-panel">
       <p>
         {!approved
           ? "Schválením se ceny této revize uzamknou. Zákazníkovi se tím nic neodešle."
           : sent
-            ? `${sent.via === "mail" ? "Odešla" : "Předaná mimo aplikaci"} ${new Date(
-                sent.at,
-              ).toLocaleString("cs-CZ", {
-                dateStyle: "medium",
-                timeStyle: "short",
-                timeZone: "Europe/Prague",
-              })}${sent.to ? ` na ${sent.to}` : ""}.${sent.validUntil ? ` Platí do ${offerDay(sent.validUntil)}.` : ""}`
+            ? `${sent.via === "mail" ? "Odešla" : "Předaná mimo aplikaci"} ${time(sent.at)}${sent.to ? ` na ${sent.to}` : ""}.${sent.validUntil ? ` Platí do ${offerDay(sent.validUntil)}.` : ""}${reminders.length ? ` Připomenutá ${time(reminders.at(-1)!.at)}.` : ""}`
             : "Nabídka je schválená, zákazníkovi zatím neodešla."}
       </p>
       {!sent && missing.length > 0 && (
@@ -91,9 +96,39 @@ export function OfferPanel({
             onSent={(to) => report({ notice: `Nabídka odešla na ${to}.` })}
           />
         )}
+        {waits && live && canSend && (
+          <OfferSend
+            // Every reminder starts with a fresh text.
+            key={reminders.length}
+            quoteId={quoteId}
+            mailId={mail.id}
+            disabled={blocked}
+            primary={remindNow}
+            reminder={{ order: reminders.length + 1, sentAt: sent.at }}
+            onSent={(to) => report({ notice: `Připomínka odešla na ${to}.` })}
+          />
+        )}
+        {remindNow && (
+          <Button
+            disabled={blocked}
+            onClick={() =>
+              run(
+                {
+                  kind: "offer-reminded",
+                  quoteId,
+                  version,
+                  reminder: reminders.length + 1,
+                },
+                "Zapsáno, že jste nabídku připomněli.",
+              )
+            }
+          >
+            Připomněl(a) jsem ji jinak
+          </Button>
+        )}
         {quote.state === "Nabídka odeslána" && (
           <Button
-            primary={!!sent}
+            primary={!!sent && !(remindNow && live && canSend)}
             disabled={blocked}
             data-action="qconfirm"
             onClick={() => action("confirm", "Zakázka je vytvořená.")}

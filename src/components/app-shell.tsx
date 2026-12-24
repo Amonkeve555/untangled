@@ -19,6 +19,11 @@ const pageCopy = {
     "Údaje firmy",
     "Název, IČO a kontakty na vašich nabídkách.",
   ],
+  news: [
+    "NASTAVENÍ / VERZE",
+    "Co je nového",
+    "Co přinesla která verze aplikace.",
+  ],
   documents: [
     "NASTAVENÍ / DOKUMENTY",
     "Dokumenty firmy",
@@ -141,6 +146,7 @@ export function AppShell({
   const settingsSection = [
     "settings",
     "company",
+    "news",
     "suppliers",
     "ai-settings",
     "mail-settings",

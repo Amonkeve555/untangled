@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui";
 import { useDemoRepository } from "@/demo/repository";
 import type { DemoState } from "@/demo/schema";
+import { setConversationHandled } from "@/domain/conversations";
 import {
   isRealMail,
   markMailRead,
@@ -41,7 +42,7 @@ const filterGroups = [
     options: [
       ["all", "Vše"],
       ["open", "Nevyřízené"],
-      ["done", "Vyřízené (odpovězeno)"],
+      ["done", "Vyřízené"],
     ],
   },
   {
@@ -225,6 +226,16 @@ export function MailBulkBar({
         onClick={() => void mark((state, id) => markMailRead(state, id, false))}
       >
         Nepřečteno
+      </button>
+      <button
+        type="button"
+        disabled={disabled}
+        title="Vyřízeno bez odpovědi, i s celou konverzací"
+        onClick={() =>
+          void mark((state, id) => setConversationHandled(state, id, true))
+        }
+      >
+        Vyřízeno
       </button>
       <select
         aria-label="Nastavit prioritu"

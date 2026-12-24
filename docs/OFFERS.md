@@ -12,18 +12,25 @@ A calculation made from a real e-mail (`imap-…`) can leave the application as 
 
 A new revision is a new offer: it has to be approved and sent again. `offerStatus` returns “Nabídka schválena” until the current version left. The next step is “Odeslat nabídku”, and the days without an answer count from the real send, not from the approval.
 
+## Reminders
+
+An offer nobody answered turns into the step “Připomenout nabídku” after `QUOTE_REMINDER_DAYS` (5) days. The silence counts from the last contact (`lastContact` in `src/domain/conversations.ts`): the offer, its last reminder, a sent reply or a message of the customer in the same conversation, so nobody chases a customer who has just written. The dashboard still shows the whole wait since the offer left.
+
+**Připomenout e-mailem…** opens the same review as the offer with its own suggested text (`reminderMessage`) and the same document attached. **Připomněl(a) jsem ji jinak**, for example on the phone, only records it. Nothing is ever sent by itself.
+
 ## Records
 
 Everything is optional and stored in the existing `extras` columns or the residual workspace JSON, so no migration is needed and version 0.14 loads and saves it unchanged.
 
-| Field                  | Content                                                                                                       |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `state.companyProfile` | details printed on offers                                                                                     |
-| `quote.offers[]`       | per version: time, `via` (`mail`/`manual`), recipient, text, file name, validity and the company details used |
+| Field                        | Content                                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `state.companyProfile`       | details printed on offers                                                                                     |
+| `quote.offers[]`             | per version: time, `via` (`mail`/`manual`), recipient, text, file name, validity and the company details used |
+| `quote.offers[].reminders[]` | time; an e-mailed reminder also has its recipient and text                                                    |
 
 A sent version keeps the company details it left with, so downloading it later gives the same document. The customer's name can be corrected until the first approval; after that the database keeps it immutable for the whole quotation.
 
-An e-mailed offer also answers the inquiry (`markReplySent`) unless someone replied before. Later offers are separate entries in the conversation (`sentOffers`).
+An e-mailed offer also answers the inquiry (`markReplySent`) unless someone replied before. Later offers and e-mailed reminders are separate entries in the conversation (`sentOffers`).
 
 ## Document
 
@@ -38,6 +45,7 @@ An e-mailed offer also answers the inquiry (`markReplySent`) unless someone repl
 
 - The server takes the approved version from the current workspace, builds the document itself and refuses the request when the recipient, the subject or the SHA-256 of the content differs from the reviewed one.
 - The send is reserved in the ledger first (docs/MAIL_CONNECTIONS.md) under `notice-` + SHA-256 of quotation, version and approval time. One version leaves at most once, also when saving the result fails or the request is repeated.
+- A reminder (`reminder: n` in the same commands) needs a sent offer still waiting for an answer, has to be the next one in order and gets its own ledger key, so each one leaves at most once too.
 - A certain refusal allows another attempt. An uncertain result blocks it until the owner looks into the Sent folder and records what happened (`mail-offer-resolve`).
 - The shared limit of 100 e-mails per company and day applies.
 
