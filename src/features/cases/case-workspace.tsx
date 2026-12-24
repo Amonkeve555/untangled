@@ -1,6 +1,7 @@
 "use client";
 import { DueDateCard } from "@/features/orders/due-date";
 import { normalizeRuns, pragueDate } from "@/domain/delivery-runs";
+import { invoiceLabel } from "@/domain/billing";
 import { nextStep } from "@/domain/next-step";
 import Link from "next/link";
 import type { CaseViewProps } from "./types";
@@ -504,6 +505,12 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
                 <dt>Zakázka</dt>
                 <dd>{order?.status ?? "Nepotvrzeno"}</dd>
               </div>
+              {order && (
+                <div>
+                  <dt>Fakturace</dt>
+                  <dd>{invoiceLabel(order)}</dd>
+                </div>
+              )}
             </dl>
             <div className="case-side-links">
               {sourceLink}

@@ -119,6 +119,12 @@ test("clearing an own company with goods leaves it empty, the sample company get
     });
   const own = await clear(addGoods(withMail(createEmptyState()), "Prkno"));
   assert.deepEqual(own, createEmptyState());
+  const companyProfile = { name: "Tesařství Zkouška", ico: "12345679" };
+  assert.deepEqual(
+    await clear({ ...createEmptyState(), companyProfile }),
+    { ...createEmptyState(), companyProfile },
+    "the company's details are a setting and stay",
+  );
   const sample = await clear(withMail(createDemoState()));
   assert.equal(sample.mails.length, 3);
 });

@@ -21,7 +21,7 @@ function PipelineItem({ row }: { row: PipelineRow }) {
       <strong>{row.customer}</strong>
       <p>{row.subject}</p>
       <span className="bottom">
-        <span>{row.net === null ? "Bez kalkulace" : formatMoney(row.net)}</span>
+        <span>{row.net === null ? "Bez ceny" : formatMoney(row.net)}</span>
         <span aria-hidden="true">↗</span>
       </span>
     </Link>
@@ -77,7 +77,7 @@ export function Pipeline({
           <strong>{open.length}</strong>
         </Card>
         <Card>
-          <small>Hodnota otevřených kalkulací bez DPH</small>
+          <small>Hodnota otevřených zakázek bez DPH</small>
           <strong>{formatMoney(sumNet(open))}</strong>
         </Card>
         <Card>
@@ -124,9 +124,9 @@ export function Pipeline({
         </Link>
       </div>
       <p className="pipeline-hint" role="status">
-        {rows.length} z {all.length} případů · Hodnoty bez DPH, pouze evidované
-        kalkulace. Fáze se mění podle skutečných kroků v zakázce, nikoli
-        přesunem karty.
+        {rows.length} z {all.length} případů · Hodnoty bez DPH, jen u případů s
+        cenou. Fáze se mění podle skutečných kroků v zakázce, nikoli přesunem
+        karty.
       </p>
       {mode === "board" ? (
         <div className="board-scroll-shell">

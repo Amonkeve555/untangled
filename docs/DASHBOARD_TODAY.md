@@ -28,13 +28,14 @@ Case steps come from `nextStep` in `src/domain/next-step.ts`, the only place tha
 6. Odeslat nabídku (approved, the customer does not have it yet), Připomenout nabídku (sent at least `QUOTE_REMINDER_DAYS`, 5, days ago)
 7. Dokončit kalkulaci (draft quote)
 8. Připravit zakázku (accepted standalone order)
-9. Na cestě k zákazníkovi, Rozvoz dnes, Rozvoz _date_, Čeká na potvrzení zákazníka (nothing to do right now)
+9. Vyfakturovat (delivered and not invoiced, docs/BILLING.md)
+10. Na cestě k zákazníkovi, Rozvoz dnes, Rozvoz _date_, Čeká na potvrzení zákazníka (nothing to do right now)
 
-The badge counts only actions. “Rozpracováno za … bez DPH” sums the net of open priced cases with the pipeline's decimal arithmetic; unpriced standalone orders stay out, as in the pipeline.
+The badge counts only actions. “Rozpracováno za … bez DPH” sums the net of undelivered priced cases with the pipeline's decimal arithmetic; standalone orders without a price stay out, as in the pipeline.
 
 ## Delivery deadline
 
-`order-due` sets or clears `dueDate` (`YYYY-MM-DD`) on standalone and quotation-linked orders. It is stored in the existing `extras` column of `bh_orders`, so no migration is needed; add a real column before querying or indexing it in SQL. The signature check refuses stale edits, a completed order is locked and every change is recorded in the order's events.
+`order-due` sets or clears `dueDate` (`YYYY-MM-DD`) on standalone and quotation-linked orders. It is stored in the existing `extras` column of `bh_orders`, so no migration is needed; add a real column before querying or indexing it in SQL. The signature check refuses stale edits, a completed order is locked and every change is recorded in the history shown with the order (of its calculation when there is one).
 
 ## Route warnings
 

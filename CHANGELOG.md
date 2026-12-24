@@ -2,6 +2,28 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.16.0 – 24. 12. 2026
+
+Hotová práce se neztratí bez faktury a samostatná zakázka má svou cenu.
+
+### Nové
+
+- **Hlídání fakturace.** Doručená zakázka zůstane na Přehledu s krokem „Vyfakturovat“, dokud u ní neoznačíte, že je faktura hotová (datum a číslo), nebo že se nefakturuje. Faktury dál vystavujete ve svém účetním programu, tady je jen poznámka.
+- **Cena samostatné zakázky.** Zadáte ji při zakládání nebo později v detailu. Počítá se do rozpracovaných peněz na Přehledu i v Průběhu zakázek.
+- **Seznam zakázek** má sloupec s cenou, počet zakázek k fakturaci a filtr „K fakturaci“.
+- **Asistent** odpoví na otázku, co je potřeba vyfakturovat.
+
+### Změněno
+
+- Částka „Rozpracováno“ na Přehledu počítá jen zakázky, které ještě nejsou doručené.
+- Změna termínu u zakázky z nabídky je vidět v její historii.
+
+### Opraveno
+
+- „Vymazat pracovní data“ už nesmaže údaje firmy.
+
+Zakázky dokončené před touto verzí se objeví mezi nevyfakturovanými, stačí je jednou odkliknout. Databáze se nemění, dá se vrátit na 0.15.0.
+
 ## 0.15.0 – 24. 12. 2026
 
 Zákazník dostane opravdovou nabídku: PDF s údaji vaší firmy, odeslané z vaší schránky.

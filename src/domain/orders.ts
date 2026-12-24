@@ -6,8 +6,13 @@ import {
   normalizeCaseState,
   orderIsPlanned,
 } from "@/demo/case-adapter";
+import { invoiceLabel, parseOrderPrice } from "./billing";
+import { formatMoney } from "./totals";
 export const ordersHref = (id?: string) =>
   `/orders${id ? `/${encodeURIComponent(id)}` : ""}`;
+/** The order list showing only delivered orders without an invoice. */
+export const TO_INVOICE_FILTER = "invoice";
+export const toInvoiceHref = `/orders?filter=${TO_INVOICE_FILTER}`;
 export const orderStatuses = [
   "Přijato",
   "Čeká na sklad",
@@ -28,6 +33,8 @@ export function orderSignature(state: DemoState, id: string) {
     order.quoteId ?? null,
     orderIsPlanned(normalized, id),
     order.dueDate ?? null,
+    order.netPrice ?? null,
+    order.invoice ?? null,
   ]);
 }
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,120}$/);
@@ -39,6 +46,7 @@ const fields = z
   })
   .strict();
 const target = { orderId: id, expected: z.string().max(8000) };
+const price = z.string().trim().max(30);
 const calendarDate = z
   .string()
   .regex(/^20\d{2}-\d{2}-\d{2}$/, "Zadejte platné datum.")
@@ -54,6 +62,8 @@ export const orderCommandSchema = z.discriminatedUnion("kind", [
       kind: z.literal("order-create"),
       requestId: z.string().uuid(),
       fields,
+      /** Agreed price without VAT as typed; empty when it is not known yet. */
+      netPrice: price.optional(),
     })
     .strict(),
   z.object({ kind: z.literal("order-edit"), ...target, fields }).strict(),
@@ -73,6 +83,28 @@ export const orderCommandSchema = z.discriminatedUnion("kind", [
       dueDate: calendarDate.nullable(),
     })
     .strict(),
+  // Standalone orders only; a linked order takes its price from the approved offer.
+  z
+    .object({ kind: z.literal("order-price"), ...target, netPrice: price })
+    .strict(),
+  // A note that the invoice was issued elsewhere; null takes it back.
+  z
+    .object({
+      kind: z.literal("order-invoice"),
+      ...target,
+      invoice: z
+        .union([
+          z
+            .object({
+              date: calendarDate,
+              number: z.string().trim().max(60).optional(),
+            })
+            .strict(),
+          z.object({ none: z.literal(true) }).strict(),
+        ])
+        .nullable(),
+    })
+    .strict(),
 ]);
 export type OrderCommand = z.infer<typeof orderCommandSchema>;
 export function applyOrderCommand(
@@ -87,9 +119,13 @@ export function applyOrderCommand(
   });
   if (command.kind === "order-create") {
     const orderId = `manual-order-${command.requestId}`;
+    const netPrice = parseOrderPrice(command.netPrice ?? "");
+    const payload = JSON.stringify(
+      netPrice ? { ...command.fields, netPrice } : command.fields,
+    );
     const existing = state.orders.find((order) => order.id === orderId);
     if (existing) {
-      if (existing.creationPayload !== JSON.stringify(command.fields))
+      if (existing.creationPayload !== payload)
         throw new Error("Požadavek na vytvoření už byl použit s jinými údaji.");
       return state;
     }
@@ -103,38 +139,75 @@ export function applyOrderCommand(
       id: orderId,
       number: `Z-${max + 1}`,
       ...command.fields,
+      ...(netPrice ? { netPrice } : {}),
       status: "Přijato",
-      creationPayload: JSON.stringify(command.fields),
+      creationPayload: payload,
       deliveryEvents: [{ date, text: "Samostatná zakázka vytvořena (demo)" }],
     });
     return demoSchema.parse(state);
   }
   const order = state.orders.find((order) => order.id === command.orderId);
   if (!order) throw new Error("Zakázka už není dostupná.");
-  if (command.kind === "order-due") {
-    if (orderSignature(state, command.orderId) !== command.expected)
+  const current = orderSignature(state, command.orderId) === command.expected;
+  // The history of a linked order is shown with its calculation.
+  const quote = state.quotes.find((item) => item.id === order.quoteId);
+  const log = (text: string) => {
+    if (quote) quote.events = [...(quote.events ?? []), { date, text }];
+    else
+      order.deliveryEvents = [...(order.deliveryEvents ?? []), { date, text }];
+    return demoSchema.parse(state);
+  };
+  if (["order-due", "order-price", "order-invoice"].includes(command.kind)) {
+    if (!current)
       throw new Error(
         "Zakázka se změnila. Zkontrolujte aktuální údaje a stav.",
       );
+  }
+  if (command.kind === "order-due") {
     if (order.status === "Dokončeno")
       throw new Error("U dokončené zakázky už termín nelze změnit.");
     if ((order.dueDate ?? null) === command.dueDate) return state;
     if (command.dueDate) order.dueDate = command.dueDate;
     else delete order.dueDate;
-    order.deliveryEvents = [
-      ...(order.deliveryEvents ?? []),
-      {
-        date,
-        text: command.dueDate
-          ? `Termín dodání nastaven na ${new Date(`${command.dueDate}T12:00:00Z`).toLocaleDateString("cs-CZ", { timeZone: "UTC" })}`
-          : "Termín dodání zrušen",
-      },
-    ];
-    return demoSchema.parse(state);
+    return log(
+      command.dueDate
+        ? `Termín dodání nastaven na ${new Date(`${command.dueDate}T12:00:00Z`).toLocaleDateString("cs-CZ", { timeZone: "UTC" })}`
+        : "Termín dodání zrušen",
+    );
+  }
+  if (command.kind === "order-price") {
+    if (order.quoteId)
+      throw new Error("Cena této zakázky se bere z její nabídky.");
+    if (order.invoice?.date)
+      throw new Error("Zakázka je vyfakturovaná, cenu už nejde změnit.");
+    const netPrice = parseOrderPrice(command.netPrice);
+    if ((order.netPrice ?? null) === netPrice) return state;
+    if (netPrice) order.netPrice = netPrice;
+    else delete order.netPrice;
+    return log(
+      netPrice ? `Cena ${formatMoney(netPrice)} bez DPH` : "Cena zrušena",
+    );
+  }
+  if (command.kind === "order-invoice") {
+    const { invoice } = command;
+    if (JSON.stringify(order.invoice ?? null) === JSON.stringify(invoice))
+      return state;
+    if (!invoice) {
+      delete order.invoice;
+      return log("Fakturace vrácená mezi nevyřízené");
+    }
+    order.invoice =
+      "none" in invoice
+        ? invoice
+        : {
+            date: invoice.date,
+            ...(invoice.number ? { number: invoice.number } : {}),
+          };
+    return log(invoiceLabel(order));
   }
   if (order.quoteId)
     throw new Error("Zakázku s nabídkou spravujte v jejím detailu kalkulace.");
-  if (orderSignature(state, command.orderId) !== command.expected)
+  if (!current)
     throw new Error("Zakázka se změnila. Zkontrolujte aktuální údaje a stav.");
   if (order.status === "V rozvozu" || order.status === "Dokončeno")
     throw new Error("Probíhající nebo dokončenou zakázku nelze takto měnit.");
@@ -159,17 +232,11 @@ export function applyOrderCommand(
     order.status = "Čeká na sklad";
     changeRoute(state, order.id!, false);
   }
-  order.deliveryEvents = [
-    ...(order.deliveryEvents ?? []),
-    {
-      date,
-      text:
-        command.kind === "order-edit"
-          ? "Údaje zakázky upraveny (demo)"
-          : command.kind === "order-ready"
-            ? "Materiál ručně ověřen (demo)"
-            : "Zakázka čeká na materiál (demo)",
-    },
-  ];
-  return demoSchema.parse(state);
+  return log(
+    command.kind === "order-edit"
+      ? "Údaje zakázky upraveny (demo)"
+      : command.kind === "order-ready"
+        ? "Materiál ručně ověřen (demo)"
+        : "Zakázka čeká na materiál (demo)",
+  );
 }

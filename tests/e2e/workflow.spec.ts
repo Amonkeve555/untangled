@@ -125,6 +125,19 @@ for (const [width, height, shortage] of [
     );
     await page.reload();
     await expect(page.locator(".case-status")).toHaveText("Dokončeno");
+    const billing = page.locator(".billing-card");
+    await expect(billing).toContainText("K fakturaci");
+    await expect(billing).toContainText(
+      shortage ? "21\u00a0120 Kč bez DPH" : "5\u00a0290 Kč bez DPH",
+    );
+    await billing
+      .getByRole("button", { name: "Nefakturuje se", exact: true })
+      .click();
+    await expect(billing.locator(".due-tag")).toHaveText("Nefakturuje se");
+    await billing
+      .getByRole("button", { name: "Vrátit mezi nevyfakturované" })
+      .click();
+    await expect(billing.locator(".due-tag")).toHaveText("K fakturaci");
     await page.goto("/orders");
     await page.getByRole("link", { name: "KVH hranoly", exact: true }).click();
     await expect(page).toHaveURL(/\/orders\/demo-order-2$/);

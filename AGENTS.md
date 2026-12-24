@@ -112,7 +112,7 @@ See docs/SETTINGS_MIGRATION.md. `/settings` contains disconnected provider infor
 
 ## Standalone-order boundaries
 
-See docs/ORDERS_MIGRATION.md. `/orders` and `/orders/[orderId]` use stable order IDs, explicit quote links and request-bound creation. Do not infer price, material demand or relationships from names. Use reviewed signatures for edit/preparation actions; readiness needs explicit manual acknowledgement. Planned fields are locked until removal, and transit/completed records are locked. Delegate logistics to existing delivery commands; keep canonical and compatibility route fields consistent. Failed saves retain drafts; no success/navigation before persistence. Original HTML/bridge retirement is authorized and implemented; original source remains in Git history.
+See docs/ORDERS_MIGRATION.md. `/orders` and `/orders/[orderId]` use stable order IDs, explicit quote links and request-bound creation. Do not infer price, material demand or relationships from names; the price of a standalone order is only what a person entered (docs/BILLING.md). Use reviewed signatures for edit/preparation actions; readiness needs explicit manual acknowledgement. Planned fields are locked until removal, and transit/completed records are locked. Delegate logistics to existing delivery commands; keep canonical and compatibility route fields consistent. Failed saves retain drafts; no success/navigation before persistence. Original HTML/bridge retirement is authorized and implemented; original source remains in Git history.
 
 ## Quotation/order record persistence
 

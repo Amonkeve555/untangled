@@ -5,6 +5,7 @@ import {
   caseSteps,
   operationsSummary,
 } from "@/domain/dashboard";
+import { invoiceState, orderNet } from "@/domain/billing";
 import { pragueDate } from "@/domain/delivery-runs";
 import { isAnswered } from "@/domain/mail-flags";
 import { offerStatus } from "@/domain/offer";
@@ -84,6 +85,9 @@ export function workspaceContext(state: DemoState, today = pragueDate()) {
       status: order.status,
       quoteId: order.quoteId,
       deadline: order.dueDate,
+      netPriceCzk: orderNet(state, order) ?? undefined,
+      // "due": delivered and waiting for an invoice.
+      invoice: invoiceState(order),
     })),
     stock: state.stock.slice(0, 200).map((item) => ({
       name: clip(item.name, 120),

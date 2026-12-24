@@ -1,6 +1,7 @@
 "use client";
 import type { CaseViewProps } from "./types";
 import { Button, Card } from "@/components/ui";
+import { invoiceState } from "@/domain/billing";
 import { offerStatus } from "@/domain/offer";
 export function CaseOverview({
   quoteId,
@@ -34,7 +35,11 @@ export function CaseOverview({
                 : "Nabídka je uzamčená. Zaznamenejte potvrzení zákazníka, nebo připravte novou revizi."
               : !ready
                 ? "Ověřte materiál a propojené nákupy před plánováním doručení."
-                : "Materiál je připravený. Průběh doručení najdete v sekci Rozvoz."}
+                : invoiceState(order) === "due"
+                  ? "Zákazník má doručeno. Vystavte fakturu a poznamenejte si ji v části Dokumenty."
+                  : order.status === "Dokončeno"
+                    ? "Doručeno a vyřízeno. Nabídku a přílohy najdete v části Dokumenty."
+                    : "Materiál je připravený. Průběh doručení najdete v sekci Rozvoz."}
         </p>
         <Button primary onClick={() => go(next.section)}>
           {next.label} ↗

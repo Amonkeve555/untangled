@@ -8,8 +8,8 @@ import {
   type MailPriority,
 } from "./mail-flags";
 import Decimal from "decimal.js";
-import { caseTotals } from "./cases";
-export { formatMoney } from "./totals";
+import { formatMoney, quoteNet } from "./totals";
+export { formatMoney, quoteNet };
 import { caseHref, normalizeCaseState, orderHref } from "@/demo/case-adapter";
 import { inboxHref } from "./inbox";
 import {
@@ -31,7 +31,8 @@ import {
   shortDate,
   type DueInfo,
 } from "./next-step";
-import type { DemoQuote, DemoState } from "@/demo/schema";
+import type { DemoState } from "@/demo/schema";
+import { invoiceState, orderNet } from "./billing";
 export const stages = [
   ["Poptávky", "#ff692e"],
   ["Kalkulace", "#be6836"],
@@ -53,8 +54,6 @@ export interface PipelineRow {
   /** The order behind this row, when one exists. */
   orderId?: string;
 }
-export const quoteNet = (quote: DemoQuote) =>
-  new Decimal(caseTotals(quote).net).toString();
 export const sumNet = (rows: PipelineRow[]) =>
   rows.reduce((net, row) => net.plus(row.net ?? 0), new Decimal(0)).toString();
 /** Legacy assistant category numbers map only to current React routes. */
@@ -132,7 +131,7 @@ function normalizedRows(state: DemoState): PipelineRow[] {
         customer: order.customer || "Neznámý zákazník",
         subject: order.name,
         stage: orderStage(order.status),
-        net: null,
+        net: orderNet(state, order),
         href: orderHref(state, order.id!),
         meta: order.place || "Bez místa",
         orderId: order.id!,
@@ -284,16 +283,21 @@ export interface CaseStep {
   quoteDays: number | null;
 }
 /**
- * The next step of every open case past the inquiry (inquiries are handled
- * from the inbox). Cases with a passed or close deadline come first, then
- * steps a person can take, then waiting ones.
+ * The next step of every case past the inquiry (inquiries are handled from the
+ * inbox) until it is delivered and invoiced. Cases with a passed or close deadline
+ * come first, then steps a person can take, then waiting ones.
  */
 export function caseSteps(source: DemoState, today = pragueDate()): CaseStep[] {
   const state = normalizeRuns(normalizeCaseState(source));
   const quotes = new Map(state.quotes.map((quote) => [quote.id, quote]));
   const orders = new Map(state.orders.map((order) => [order.id!, order]));
   return normalizedRows(state)
-    .filter((row) => row.stage > 0 && row.stage < 6)
+    .filter(
+      (row) =>
+        row.stage > 0 &&
+        (row.stage < 6 ||
+          (!!row.orderId && invoiceState(orders.get(row.orderId)!) === "due")),
+    )
     .map((row, index) => {
       const quote = quotes.get(row.id);
       const order = row.orderId ? orders.get(row.orderId) : undefined;
@@ -327,9 +331,9 @@ export function caseSteps(source: DemoState, today = pragueDate()): CaseStep[] {
       quoteDays,
     }));
 }
-/** Net value of open priced cases; unpriced records stay out, as in the pipeline. */
+/** Net value of undelivered priced cases; unpriced records stay out, as in the pipeline. */
 export function openCaseValue(steps: CaseStep[]) {
-  const priced = steps.filter((step) => step.net !== null);
+  const priced = steps.filter((step) => step.net !== null && step.stage < 6);
   return priced.length
     ? priced
         .reduce((net, step) => net.plus(step.net!), new Decimal(0))

@@ -1,5 +1,6 @@
 import { orderIsPlanned } from "@/demo/case-adapter";
 import type { DemoQuote, DemoState } from "@/demo/schema";
+import { invoiceState } from "./billing";
 import { runOfStop } from "./delivery-runs";
 import { isRealOffer, offerSent } from "./offer";
 
@@ -106,12 +107,15 @@ export function nextStep(
       return step(5, "Odeslat nabídku", "calculation");
     return (quoteAge(quote, today) ?? 0) >= QUOTE_REMINDER_DAYS
       ? step(5, "Připomenout nabídku", "calculation")
-      : step(11, "Čeká na potvrzení zákazníka", "calculation", true);
+      : step(12, "Čeká na potvrzení zákazníka", "calculation", true);
   }
+  // Work that is done and not invoiced is the easiest money to forget.
+  if (invoiceState(order) === "due")
+    return step(8, "Vyfakturovat", "documents");
   if (order.status === "Dokončeno")
-    return step(12, "Zobrazit dokumenty", "documents", true);
+    return step(13, "Zobrazit dokumenty", "documents", true);
   if (order.status === "V rozvozu")
-    return step(8, "Na cestě k zákazníkovi", "delivery", true);
+    return step(9, "Na cestě k zákazníkovi", "delivery", true);
   if (order.status === "Přijato")
     return step(7, "Připravit zakázku", "purchasing");
   if (order.status === "Čeká na sklad")
@@ -124,6 +128,6 @@ export function nextStep(
   if (order.dueDate && run.date > order.dueDate)
     return step(2, "Rozvoz až po termínu", "delivery");
   return run.date === today
-    ? step(9, "Rozvoz dnes", "delivery", true)
-    : step(10, `Rozvoz ${shortDate(run.date)}`, "delivery", true);
+    ? step(10, "Rozvoz dnes", "delivery", true)
+    : step(11, `Rozvoz ${shortDate(run.date)}`, "delivery", true);
 }

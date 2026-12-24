@@ -80,6 +80,8 @@ Demo and separately created empty companies: [selection and creation](docs/EMPTY
 
 Offers for customers (company details, PDF, sending from the company's mailbox): [path and rules](docs/OFFERS.md).
 
+Price of a standalone order and the reminder to invoice delivered work: [rules](docs/BILLING.md).
+
 Dashboard today view (urgent mail, next steps of cases, deadlines, route warnings): [sections and ordering rules](docs/DASHBOARD_TODAY.md).
 
 Durable request-driven simulation processing, bounded retry and reconciliation: [outbox processing](docs/OUTBOX_PROCESSING.md).

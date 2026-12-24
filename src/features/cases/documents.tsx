@@ -5,10 +5,12 @@ import { formatMoney } from "@/domain/dashboard";
 import { useDemoRepository } from "@/demo/repository";
 import { caseTotals } from "@/domain/cases";
 import { offerContent } from "@/domain/offer";
+import { BillingCard } from "@/features/orders/billing";
 import { downloadOffer } from "./offer-file";
 export function CaseDocuments({
   quoteId,
   quote,
+  order,
   state,
   totals,
   blocked,
@@ -20,79 +22,82 @@ export function CaseDocuments({
 }: CaseViewProps) {
   const { workspaceName } = useDemoRepository();
   return (
-    <Card>
-      <h3>Dokumenty a přílohy</h3>
-      <div className="case-row">
-        <div>
-          <strong>{quote.id} / Cenová nabídka</strong>
-          <small>
-            Revize {quote.version ?? 1} / {formatMoney(totals.gross)} s DPH
-          </small>
-        </div>
-        <Button
-          data-action="caseDownload"
-          disabled={blocked}
-          onClick={() =>
-            void downloadOffer(
-              offerContent(state, quoteId, workspaceName ?? "Dřevo Smutný"),
-            ).catch(() =>
-              report({
-                error: "Nabídku se nepodařilo připravit. Zkuste to znovu.",
-              }),
-            )
-          }
-        >
-          Stáhnout nabídku v PDF
-        </Button>
-      </div>
-      {quote.docs?.map((name) => (
-        <div className="case-row" key={name}>
+    <>
+      {order && <BillingCard order={order} state={state} disabled={blocked} />}
+      <Card>
+        <h3>Dokumenty a přílohy</h3>
+        <div className="case-row">
           <div>
-            <strong>{name}</strong>
-            <small>Evidence názvu přílohy / bez souboru</small>
+            <strong>{quote.id} / Cenová nabídka</strong>
+            <small>
+              Revize {quote.version ?? 1} / {formatMoney(totals.gross)} s DPH
+            </small>
           </div>
+          <Button
+            data-action="caseDownload"
+            disabled={blocked}
+            onClick={() =>
+              void downloadOffer(
+                offerContent(state, quoteId, workspaceName ?? "Dřevo Smutný"),
+              ).catch(() =>
+                report({
+                  error: "Nabídku se nepodařilo připravit. Zkuste to znovu.",
+                }),
+              )
+            }
+          >
+            Stáhnout nabídku v PDF
+          </Button>
         </div>
-      ))}
-      <form
-        className="case-document-form"
-        onSubmit={async (event) => {
-          event.preventDefault();
-          if (
-            await run(
-              { kind: "add-document", quoteId, name: documentName },
-              "Název dokumentu uložen.",
+        {quote.docs?.map((name) => (
+          <div className="case-row" key={name}>
+            <div>
+              <strong>{name}</strong>
+              <small>Evidence názvu přílohy / bez souboru</small>
+            </div>
+          </div>
+        ))}
+        <form
+          className="case-document-form"
+          onSubmit={async (event) => {
+            event.preventDefault();
+            if (
+              await run(
+                { kind: "add-document", quoteId, name: documentName },
+                "Název dokumentu uložen.",
+              )
             )
-          )
-            setDocumentName("");
-        }}
-      >
-        <label htmlFor="docName">Název přílohy nebo dokumentu</label>
-        <input
-          id="docName"
-          maxLength={120}
-          value={documentName}
-          onChange={(event) => setDocumentName(event.target.value)}
-          placeholder="Například specifikace-terasy.pdf"
-        />
-        <Button type="submit" disabled={blocked || !documentName.trim()}>
-          Přidat evidenci dokumentu
-        </Button>
-      </form>
-      <p className="case-muted">
-        Ukládají se pouze názvy příloh. V nabídce nejsou nákupní ceny, marže ani
-        interní poznámky.
-      </p>
-      {!!quote.approvedRevisions?.length && (
-        <div className="case-revisions">
-          <h4>{label("Schválené revize (demo)")}</h4>
-          {quote.approvedRevisions.map((revision) => (
-            <p key={revision.version}>
-              Revize {revision.version}:{" "}
-              {formatMoney(caseTotals(revision).gross)} s DPH
-            </p>
-          ))}
-        </div>
-      )}
-    </Card>
+              setDocumentName("");
+          }}
+        >
+          <label htmlFor="docName">Název přílohy nebo dokumentu</label>
+          <input
+            id="docName"
+            maxLength={120}
+            value={documentName}
+            onChange={(event) => setDocumentName(event.target.value)}
+            placeholder="Například specifikace-terasy.pdf"
+          />
+          <Button type="submit" disabled={blocked || !documentName.trim()}>
+            Přidat evidenci dokumentu
+          </Button>
+        </form>
+        <p className="case-muted">
+          Ukládají se pouze názvy příloh. V nabídce nejsou nákupní ceny, marže
+          ani interní poznámky.
+        </p>
+        {!!quote.approvedRevisions?.length && (
+          <div className="case-revisions">
+            <h4>{label("Schválené revize (demo)")}</h4>
+            {quote.approvedRevisions.map((revision) => (
+              <p key={revision.version}>
+                Revize {revision.version}:{" "}
+                {formatMoney(caseTotals(revision).gross)} s DPH
+              </p>
+            ))}
+          </div>
+        )}
+      </Card>
+    </>
   );
 }

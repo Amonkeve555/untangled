@@ -34,7 +34,7 @@
 }
 .order-metrics {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
 }
 .order-metrics .card {
@@ -69,6 +69,10 @@
   display: grid;
   gap: 14px;
 }
+.order-price {
+  margin-top: 14px;
+  max-width: 320px;
+}
 .orders-workspace label {
   display: grid;
   gap: 8px;
@@ -85,7 +89,7 @@
   overflow-x: auto;
 }
 .order-table-scroll table {
-  min-width: 640px;
+  min-width: 760px;
 }
 .order-table-scroll small {
   display: block;
@@ -178,11 +182,14 @@
   flex-shrink: 0;
 }
 .order-history {
-  list-style: none;
   margin: 0 0 16px;
-  padding: 0;
   max-height: 380px;
   overflow: auto;
+}
+.order-history ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 .order-history li {
   padding: 10px 0 10px 16px;
@@ -206,6 +213,7 @@
     padding: 20px;
   }
   .order-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   .order-metrics .card {

@@ -3,7 +3,7 @@ import { AddressInput } from "@/components/address-input";
 import { CompanyDocuments } from "@/features/settings/documents";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card } from "@/components/ui";
 import {
   useCompanyLabel,
@@ -18,11 +18,20 @@ import {
 import type { DemoState } from "@/demo/schema";
 import { normalizeRuns, pragueDate } from "@/domain/delivery-runs";
 import { dueInfo, nextStep } from "@/domain/next-step";
+import {
+  invoiceLabel,
+  invoiceState,
+  orderNet,
+  ordersToInvoice,
+} from "@/domain/billing";
+import { formatMoney } from "@/domain/totals";
+import { BillingCard } from "./billing";
 import { DueDateCard } from "./due-date";
 import {
   orderSignature,
   ordersHref,
   orderStatuses,
+  TO_INVOICE_FILTER,
   type OrderCommand,
 } from "@/domain/orders";
 import {
@@ -96,23 +105,32 @@ export function Orders({ orderId }: { orderId?: string }) {
 function OrderList({ state }: { state: DemoState }) {
   const ownCompany = useOwnCompany();
   const repository = useDemoRepository(),
-    router = useRouter();
+    router = useRouter(),
+    params = useSearchParams();
   const [query, setQuery] = useState(""),
-    [filter, setFilter] = useState("all"),
+    [filter, setFilter] = useState(
+      params.get("filter") === TO_INVOICE_FILTER ? TO_INVOICE_FILTER : "all",
+    ),
     [creating, setCreating] = useState(false);
   const [draft, setDraft] = useState<Fields>({
       name: "",
       customer: "",
       place: "",
     }),
+    [price, setPrice] = useState(""),
     [requestId, setRequestId] = useState("");
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useDraftWarning(creating && !!(draft.name || draft.customer || draft.place));
+  useDraftWarning(
+    creating && !!(draft.name || draft.customer || draft.place || price),
+  );
   const needle = query.trim().toLocaleLowerCase("cs");
   const rows = state.orders.filter(
     (order) =>
-      (filter === "all" || order.status === filter) &&
+      (filter === "all" ||
+        (filter === TO_INVOICE_FILTER
+          ? invoiceState(order) === "due"
+          : order.status === filter)) &&
       [
         order.number ?? "",
         order.id!,
@@ -156,6 +174,7 @@ function OrderList({ state }: { state: DemoState }) {
             "Připraveno",
             state.orders.filter((o) => o.status === "Připraveno").length,
           ],
+          ["K fakturaci", ordersToInvoice(state).orders.length],
         ].map(([label, count]) => (
           <Card key={label}>
             <small>{label}</small>
@@ -181,6 +200,7 @@ function OrderList({ state }: { state: DemoState }) {
                   kind: "order-create",
                   requestId,
                   fields: draft,
+                  ...(price.trim() ? { netPrice: price } : {}),
                 });
                 if (result.error) {
                   setError(result.error);
@@ -205,6 +225,20 @@ function OrderList({ state }: { state: DemoState }) {
                 setRequestId(crypto.randomUUID());
               }}
             />
+            <label className="order-price">
+              Cena bez DPH (Kč), nepovinné
+              <input
+                inputMode="decimal"
+                maxLength={30}
+                placeholder="Třeba 12500"
+                value={price}
+                disabled={busy}
+                onChange={(event) => {
+                  setPrice(event.target.value);
+                  setRequestId(crypto.randomUUID());
+                }}
+              />
+            </label>
             {error && (
               <p role="alert" className="order-error">
                 {error}
@@ -223,6 +257,7 @@ function OrderList({ state }: { state: DemoState }) {
                 onClick={() => {
                   setCreating(false);
                   setDraft({ name: "", customer: "", place: "" });
+                  setPrice("");
                   setError("");
                 }}
               >
@@ -257,6 +292,7 @@ function OrderList({ state }: { state: DemoState }) {
               {orderStatuses.map((status) => (
                 <option key={status}>{status}</option>
               ))}
+              <option value={TO_INVOICE_FILTER}>K fakturaci</option>
             </select>
           </label>
         </div>
@@ -273,6 +309,7 @@ function OrderList({ state }: { state: DemoState }) {
                 <th>Zákazník a místo</th>
                 <th>Stav</th>
                 <th>Termín</th>
+                <th>Cena bez DPH</th>
                 <th>Rozvoz</th>
               </tr>
             </thead>
@@ -282,10 +319,9 @@ function OrderList({ state }: { state: DemoState }) {
                   <td>
                     <Link href={orderHref(state, order.id!)}>{order.name}</Link>
                     <small>
-                      {order.number ?? order.id} ·{" "}
                       {order.quoteId
                         ? `Nabídka ${order.quoteId}`
-                        : "Samostatná zakázka"}
+                        : `${order.number ?? order.id} · Samostatná zakázka`}
                     </small>
                   </td>
                   <td>
@@ -301,6 +337,9 @@ function OrderList({ state }: { state: DemoState }) {
                   </td>
                   <td>
                     <DueCell order={order} />
+                  </td>
+                  <td>
+                    <PriceCell order={order} state={state} />
                   </td>
                   <td>
                     {orderIsPlanned(state, order.id!) ? (
@@ -340,6 +379,28 @@ function DueCell({ order }: { order: DemoState["orders"][number] }) {
     <span className={`due-tag ${due.tone}`}>{due.label}</span>
   ) : (
     <>–</>
+  );
+}
+function PriceCell({
+  order,
+  state,
+}: {
+  order: DemoState["orders"][number];
+  state: DemoState;
+}) {
+  const net = orderNet(state, order),
+    status = invoiceState(order);
+  return (
+    <>
+      {net === null ? "–" : formatMoney(net)}
+      {status === "due" ? (
+        <small>
+          <span className="due-tag soon">K fakturaci</span>
+        </small>
+      ) : (
+        status !== "open" && <small>{invoiceLabel(order)}</small>
+      )}
+    </>
   );
 }
 function OrderDetail({ id, state }: { id: string; state: DemoState }) {
@@ -474,8 +535,7 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
         <Card>
           <h3>Údaje zakázky</h3>
           <p className="order-muted">
-            Samostatná zakázka bez kalkulace. Cena zatím není evidovaná.
-            Dostupnost materiálu ověřte ručně.
+            Samostatná zakázka bez kalkulace. Dostupnost materiálu ověřte ručně.
           </p>
           <form
             onSubmit={(event) => {
@@ -587,7 +647,7 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
           <Card>
             <div className="eyebrow">DALŠÍ KROK</div>
             <h3>
-              {order.status === "Dokončeno"
+              {order.status === "Dokončeno" && invoiceState(order) !== "due"
                 ? "Zakázka je dokončená"
                 : nextStep(normalizeRuns(state), { order }, pragueDate()).label}
             </h3>
@@ -642,18 +702,26 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
             </div>
           </Card>
           <DueDateCard order={order} state={state} disabled={!!draft} />
+          <BillingCard order={order} state={state} disabled={!!draft} />
           <CompanyDocuments orderId={id} />
           <Card>
             <h3>Historie zakázky</h3>
             {order.deliveryEvents?.length ? (
-              <ol className="order-history">
-                {order.deliveryEvents.map((event, index) => (
-                  <li key={index}>
-                    <p>{label(event.text)}</p>
-                    <small>{event.date}</small>
-                  </li>
-                ))}
-              </ol>
+              <div
+                className="order-history"
+                role="region"
+                tabIndex={0}
+                aria-label="Historie zakázky, lze posouvat"
+              >
+                <ol>
+                  {order.deliveryEvents.map((event, index) => (
+                    <li key={index}>
+                      <p>{label(event.text)}</p>
+                      <small>{event.date}</small>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             ) : (
               <p className="order-muted">Zatím bez zaznamenaných změn.</p>
             )}
