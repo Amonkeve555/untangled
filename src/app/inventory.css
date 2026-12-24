@@ -482,9 +482,16 @@ button.catalog-danger {
 }
 
 /* Price list of work, transport and other services. */
-.services-card {
+.inventory-workspace .services-card {
   margin-top: 20px;
   scroll-margin-top: 20px;
+}
+.services-card .inventory-list-heading {
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+.services-card .inventory-list-heading > div {
+  flex: 1 1 240px;
 }
 .services-suggestions,
 .services-actions {
@@ -509,12 +516,13 @@ button.catalog-danger {
 .services-form label {
   display: grid;
   gap: 8px;
-  align-content: end;
+  align-content: start;
   font-size: 12px;
   font-weight: 600;
 }
 .services-form :is(input, select) {
   width: 100%;
+  height: 42px;
   min-width: 0;
   margin: 0;
   font-weight: 400;

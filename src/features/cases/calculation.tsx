@@ -46,32 +46,39 @@ function PriceTerms({
   };
   return (
     <div className="case-discount">
-      <label htmlFor="qdiscount">Sleva</label>
-      <input
-        id="qdiscount"
-        inputMode="decimal"
-        maxLength={30}
-        placeholder="0"
-        disabled={locked}
-        value={value}
-        aria-invalid={!!errors.discount}
-        onChange={(event) => change(unit, event.target.value)}
-      />
-      <select
-        aria-label="Jednotka slevy"
-        disabled={locked}
-        value={unit}
-        onChange={(event) =>
-          change(event.target.value === "amount" ? "amount" : "percent", value)
-        }
-      >
-        <option value="percent">%</option>
-        <option value="amount">{taxed ? "Kč bez DPH" : "Kč"}</option>
-      </select>
-      {saved && (
-        <span>
-          −{formatMoney(totals.discount)} z {formatMoney(totals.subtotal)}
-        </span>
+      {(!locked || saved) && (
+        <>
+          <label htmlFor="qdiscount">Sleva</label>
+          <input
+            id="qdiscount"
+            inputMode="decimal"
+            maxLength={30}
+            placeholder="0"
+            disabled={locked}
+            value={value}
+            aria-invalid={!!errors.discount}
+            onChange={(event) => change(unit, event.target.value)}
+          />
+          <select
+            aria-label="Jednotka slevy"
+            disabled={locked}
+            value={unit}
+            onChange={(event) =>
+              change(
+                event.target.value === "amount" ? "amount" : "percent",
+                value,
+              )
+            }
+          >
+            <option value="percent">%</option>
+            <option value="amount">{taxed ? "Kč bez DPH" : "Kč"}</option>
+          </select>
+          {saved && (
+            <span>
+              −{formatMoney(totals.discount)} z {formatMoney(totals.subtotal)}
+            </span>
+          )}
+        </>
       )}
       {taxed ? (
         <span className="case-vat">
@@ -93,12 +100,10 @@ function PriceTerms({
           </select>
         </span>
       ) : (
-        <span className="case-vat case-muted">
-          Bez DPH, firma není plátce.{" "}
-          {state.companyProfile?.vatPayer === false && (
-            <Link href="/settings/company">Změnit ↗</Link>
-          )}
-        </span>
+        <p className="case-vat case-muted">
+          Bez DPH, firma není plátce.
+          {!locked && <Link href="/settings/company">Změnit ↗</Link>}
+        </p>
       )}
       {rate === "0.12" && !locked && (
         <p className="case-muted case-vat-note">
@@ -364,7 +369,7 @@ export function CaseCalculation(props: CaseViewProps) {
             ? `Ceny v Kč bez DPH. Řádky se zaokrouhlují na haléře; ${ownCompany ? "" : "ukázkové "}${vatLabel(vatRate(quote))} se počítá z jejich součtu${Number(totals.discount) > 0 ? " po slevě" : ""}.`
             : "Ceny v Kč. Řádky se zaokrouhlují na haléře."}
         </p>
-        <div className="case-totals summary">
+        <div className={`case-totals summary ${taxed ? "" : "untaxed"}`}>
           {[
             ["Nákupní náklady", totals.cost],
             ["Hrubý rozdíl", totals.profit],

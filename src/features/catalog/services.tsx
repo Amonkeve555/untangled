@@ -116,7 +116,7 @@ export function Services() {
         </div>
         {!repository.readOnly && !draft && (
           <Button disabled={blocked} onClick={() => setDraft(blank())}>
-            + Přidat práci nebo službu
+            + Přidat do ceníku
           </Button>
         )}
       </div>

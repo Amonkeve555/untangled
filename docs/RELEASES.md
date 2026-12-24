@@ -33,4 +33,15 @@ Neither touches the data, so the previous version must be able to read whatever 
 - A value the previous version would refuse (another VAT rate, a new unit) needs two releases: the first one only reads it, the second one starts writing it. 0.22.0 reads the VAT rates and units that work in the price list and reduced VAT need, 0.22.1 a price list without any goods.
 - Never rename, remove or reinterpret an existing field in the same release that starts writing the new one.
 - Products, suppliers, stock movements, vehicles and routes are strict: an older version drops or refuses unknown fields there. Extending them needs a plan of its own.
-- A database migration is a separate release: additive only, installed before the application, and only after a backup exists or the owner accepts the risk again (docs/SECURITY_SIGNOFF.md).
+- A database migration is a separate release: additive only, installed before the application, and only after a backup exists or the owner accepts the risk again (docs/SECURITY_SIGNOFF.md). The steps are below.
+
+## Releasing a migration
+
+For the person with access to the Supabase project. The database address is a secret: keep it out of the repository, chats and shell history shared with others, and store the backup encrypted outside the repository, because it contains data of real customers.
+
+1. Take the backup and make sure it can be read back. Pull request #8 has a drill that restores it into a throwaway database and compares it: `npm run restore:drill -- --report restore-drill.json --save-dump untangle-YYYY-MM-DD.dump` with `SOURCE_DATABASE_URL` set. The minimum without the drill is `pg_dump "$SOURCE_DATABASE_URL" -Fc -n public -n business_hub_private -f untangle-YYYY-MM-DD.dump` followed by `pg_restore --list untangle-YYYY-MM-DD.dump`; accounts of the people are not in it. The free plan of Supabase makes no backups by itself.
+2. Install the migration file from the pull request (`supabase db push`, or its whole text at once in the SQL editor of the project). It either applies completely or not at all. The running version keeps working with it.
+3. Open the site and save something small in the sample company.
+4. Merge the pull request and check the new version.
+
+To go back, roll back the application only (see Going back). Leave the migration installed; it only accepts more than before.

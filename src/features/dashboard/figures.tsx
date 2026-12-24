@@ -74,9 +74,10 @@ export function Figures({ state }: { state: DemoState }) {
       icon: icons.invoices,
     },
   ];
+  const note = beforeVat(state);
   return (
     <>
-      <div className="grid compact-kpis">
+      <div className={`grid compact-kpis ${note ? "" : "without-note"}`}>
         {cards.map((card) => (
           <Link
             key={card.label}
@@ -99,9 +100,7 @@ export function Figures({ state }: { state: DemoState }) {
           </Link>
         ))}
       </div>
-      {beforeVat(state) && (
-        <p className="figures-note">Částky jsou{beforeVat(state)}.</p>
-      )}
+      {note && <p className="figures-note">Částky jsou{note}.</p>}
     </>
   );
 }

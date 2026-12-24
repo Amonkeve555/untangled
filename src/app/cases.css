@@ -494,7 +494,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-left: auto;
+  margin: 0 0 0 auto;
 }
 .case-discount .case-vat-note {
   flex-basis: 100%;
@@ -535,6 +535,11 @@
 }
 .case-totals > div:last-child strong {
   font-size: 20px;
+}
+@media (min-width: 701px) {
+  .case-workspace .case-totals.untaxed > div:last-child {
+    grid-column: auto;
+  }
 }
 .case-row {
   display: flex;

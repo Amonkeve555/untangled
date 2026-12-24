@@ -183,6 +183,9 @@
   gap: 14px;
   margin-bottom: 0;
 }
+.workspace-root .compact-kpis.without-note {
+  margin-bottom: 18px;
+}
 .workspace-root .figures-note {
   margin: 8px 4px 16px;
   font-size: 11px;

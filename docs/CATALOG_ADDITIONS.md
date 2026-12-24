@@ -21,6 +21,17 @@ Requested by the user: "add suppliers" and "add goods to stock". This slice lets
 
 `tests/unit/catalog.test.ts` (domain, actual migration under PGlite: persistence, immutability of existing rows, DB-side unit/duplicate validation, tenant isolation, reset, empty company) and `tests/e2e/catalog.spec.ts` (local mode, desktop/mobile, axe, keyboard focus, failed draft retention). Existing inventory/settings screenshot references will differ because of the new buttons and must be regenerated on the reference machine.
 
+## Work, transport and other services (0.23.0)
+
+Requested by the team: an own company could not price assembly, hours or kilometres.
+
+- `/inventory` → **Práce, doprava a služby** (`#sluzby`): name, what it is counted for (`hod`, `den`, `km`, `ks`, `m`, `m²`, `m³`), price for the customer and optional own costs. Three usual items are offered as a start.
+- A service is a catalogue product with `service: true` and no stock slot or supplier. It is never reserved, purchased, weighed or handed over by the driver. In a calculation it stands in its own group and its availability says “Služba”.
+- The first service counted in kilometres is the company's transport: the Mapy.com estimate in a calculation puts kilometres on it and the route planner shows its price per route.
+- Commands `catalog-add-service` and `catalog-edit-service`; an unused service is deleted with `catalog-delete-product`. The rules are the same as for goods: reviewed `expected` version, exact retries are no-ops, the name is unique, and name and unit are fixed once a calculation uses them. Prices stay editable and existing calculations keep theirs.
+- Migration `20261224224500_work_and_vat_rates.sql` lets `write_supply_records` accept own services and adds `hod` and `den` to quote lines. An item can never change from goods to a service or back. Without the migration the database refuses the whole save and nothing is stored.
+- The transport of the sample company belongs to its fixed samples and is not editable.
+
 ## Supplier contacts (2026-12-14)
 
 Requested by the user: several contacts per supplier with name, phone and e-mail.

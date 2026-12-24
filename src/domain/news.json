@@ -1,5 +1,42 @@
 [
   {
+    "version": "0.23.0",
+    "date": "24. 12. 2026",
+    "summary": "V nabídce může být práce a doprava, DPH 12 % a počítat umí i firma, která není plátce.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Práce a doprava v ceníku.",
+            "text": "Ve Skladu je nová část „Práce, doprava a služby“. Zadáte třeba montáž za hodinu nebo dopravu za kilometr a v kalkulaci je vyberete stejně jako zboží. Na sklad ani do nákupu se nepočítají a řidič je nemá v seznamu k naložení."
+          },
+          {
+            "lead": "Doprava podle vašeho ceníku.",
+            "text": "Kilometry spočítané přes Mapy.com se vloží do kalkulace s vaší cenou za kilometr. Stejnou cenu ukáže i trasa v Rozvozech."
+          },
+          {
+            "lead": "DPH 12 %.",
+            "text": "Sazbu 21 nebo 12 % vyberete pod položkami kalkulace. Platí pro celou nabídku a schválením se zamkne. Jestli na sníženou sazbu máte nárok, si ověřte u účetní."
+          },
+          {
+            "lead": "Neplátci DPH.",
+            "text": "V Nastavení → Údaje firmy vypnete „Jsme plátci DPH“. Nabídky pak mají jednu konečnou cenu a poznámku, že nejste plátce. Schválené nabídky se nezmění."
+          }
+        ]
+      },
+      {
+        "title": "Opravy",
+        "items": [
+          {
+            "lead": "Cena trasy ve vlastní firmě.",
+            "text": "Rozvozy počítaly s ukázkovou sazbou 20 Kč za kilometr. Teď berou vaši cenu, a když v ceníku není, řeknou, kde ji doplnit."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.22.1",
     "date": "24. 12. 2026",
     "summary": "Oprava textu a příprava na příští vydání.",
