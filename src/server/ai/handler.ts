@@ -1,5 +1,6 @@
 import type { DemoState } from "@/demo/schema";
 import type { WorkspaceScope } from "@/domain/workspace-access";
+import { readProposal } from "@/domain/quote-proposal";
 import { sameOrigin } from "@/server/supabase/config";
 import {
   fixtureMailIds,
@@ -88,9 +89,19 @@ async function handleHostedAi(
     !state.mails.some((mail) => mail.id === input.mailId)
   )
     return reply({ error: "Zpráva nebyla nalezena." }, 404);
+  if (
+    input.task === "quote" &&
+    state.quotes.find((quote) => quote.id === input.quoteId)?.state !==
+      "Koncept"
+  )
+    return reply({ error: "Kalkulace není rozpracovaná." }, 404);
   let quota: AiQuota;
   try {
-    quota = await access.takeQuota({ tenantId, selectionVersion }, input.task);
+    quota = await access.takeQuota(
+      { tenantId, selectionVersion },
+      // The database log knows two tasks; both read mail, so they share one name.
+      input.task === "chat" ? "chat" : "reply",
+    );
   } catch {
     return reply(
       { error: "Limit AI nelze ověřit. Obnovte stránku a zkuste to znovu." },
@@ -111,8 +122,11 @@ async function handleHostedAi(
       },
     );
   try {
+    const answer = await callAiProvider(input, config, fetcher, state);
     return reply({
-      answer: await callAiProvider(input, config, fetcher, state),
+      ...(input.task === "quote"
+        ? { proposal: readProposal(state, answer) }
+        : { answer }),
       provider: config.provider,
     });
   } catch {
@@ -179,6 +193,7 @@ export async function handleAi(
     );
     if (
       !parsed.success ||
+      parsed.data.task === "quote" ||
       (parsed.data.task === "reply" &&
         !fixtureMailIds.includes(parsed.data.mailId))
     )

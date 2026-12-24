@@ -2,6 +2,7 @@
 import { AddressInput } from "@/components/address-input";
 import Link from "next/link";
 import { inventoryHref } from "@/domain/inventory";
+import { AiLines } from "./ai-lines";
 import { OfferPanel } from "./offer-panel";
 import type { CaseViewProps } from "./types";
 import { Button, Card } from "@/components/ui";
@@ -110,6 +111,7 @@ export function CaseCalculation(props: CaseViewProps) {
             onUse={(km) => run({ kind: "transport", quoteId, km })}
           />
         )}
+        {real && !locked && goods.length > 0 && <AiLines {...props} />}
         <div
           className="case-table-scroll"
           role="region"

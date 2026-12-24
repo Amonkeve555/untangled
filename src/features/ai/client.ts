@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import type { QuoteProposal } from "@/domain/quote-proposal";
 export interface AiStatus {
   enabled: boolean;
   provider: string;
@@ -8,7 +9,9 @@ export interface AiStatus {
   mode?: "local" | "hosted";
 }
 export type AiRequest =
-  { task: "chat"; question: string } | { task: "reply"; mailId: string };
+  | { task: "chat"; question: string }
+  | { task: "reply"; mailId: string }
+  | { task: "quote"; quoteId: string };
 export function useAiConnection() {
   const [status, setStatus] = useState<AiStatus | null>(null),
     [pending, setPending] = useState(false),
@@ -28,7 +31,10 @@ export function useAiConnection() {
       controller.current?.abort();
     };
   }, []);
-  const request = async (payload: AiRequest): Promise<string | null> => {
+  const send = async <Answer>(
+    payload: AiRequest,
+    read: (data: Record<string, unknown>) => Answer | null,
+  ): Promise<Answer | null> => {
     if (controller.current) return null;
     const abort = new AbortController();
     controller.current = abort;
@@ -42,13 +48,14 @@ export function useAiConnection() {
         signal: abort.signal,
       });
       const data = await response.json();
-      if (!response.ok || typeof data.answer !== "string")
+      const answer = response.ok ? read(data) : null;
+      if (answer === null)
         throw new Error(
           typeof data.error === "string"
             ? data.error
             : "AI není dostupná. Zkuste to později.",
         );
-      return data.answer;
+      return answer;
     } catch (reason) {
       if (!abort.signal.aborted)
         setError(
@@ -60,5 +67,14 @@ export function useAiConnection() {
       setPending(false);
     }
   };
-  return { status, pending, error, request };
+  const request = (payload: Exclude<AiRequest, { task: "quote" }>) =>
+    send(payload, ({ answer }) => (typeof answer === "string" ? answer : null));
+  /** Lines for a calculation from the customer's messages, checked by the server. */
+  const propose = (quoteId: string) =>
+    send({ task: "quote", quoteId }, ({ proposal }) =>
+      proposal && typeof proposal === "object"
+        ? (proposal as QuoteProposal)
+        : null,
+    );
+  return { status, pending, error, request, propose };
 }

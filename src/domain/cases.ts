@@ -3,6 +3,7 @@ import { z } from "zod";
 import { demoSchema, type DemoQuote, type DemoState } from "@/demo/schema";
 import { isAnswered, isRealMail, isRealMailId } from "./mail-flags";
 import { recordOffer } from "./offer";
+import { MAX_PROPOSED_LINES } from "./quote-proposal";
 import { caseTotals } from "./totals";
 import { dispatchedStatuses, reservations } from "./stock";
 import {
@@ -33,6 +34,17 @@ export const caseCommandSchema = z.discriminatedUnion("kind", [
     .object({ ...base, kind: z.literal("product"), lineId: id, productId: id })
     .strict(),
   z.object({ ...base, kind: z.literal("add-line"), productId: id }).strict(),
+  // Several reviewed lines at once, e.g. from an AI proposal; prices come from the catalogue.
+  z
+    .object({
+      ...base,
+      kind: z.literal("add-lines"),
+      lines: z
+        .array(z.object({ productId: id, qty: z.string().max(30) }).strict())
+        .min(1)
+        .max(MAX_PROPOSED_LINES),
+    })
+    .strict(),
   z.object({ ...base, kind: z.literal("remove-line"), lineId: id }).strict(),
   z
     .object({ ...base, kind: z.literal("place"), value: z.string().max(300) })
@@ -178,6 +190,24 @@ function assertQuote(quote: DemoQuote) {
   if (new ExactDecimal(caseTotals(quote).net).lte(0))
     throw new Error("Nabídka musí mít kladnou cenu.");
 }
+/** Appends goods with their catalogue prices under an ID no other line ever had. */
+function addLine(
+  quote: DemoQuote,
+  product: ReturnType<typeof productById>,
+  qty: number,
+) {
+  let number = quote.lineSequence ?? 1;
+  while (quote.lines.some((line) => line.id === `${quote.id}-line-${number}`))
+    number++;
+  quote.lines.push({
+    id: `${quote.id}-line-${number}`,
+    ...lineReference(product),
+    qty,
+    price: product.price,
+    cost: product.cost,
+  });
+  quote.lineSequence = number + 1;
+}
 /** Only fictional state changes; no connector, provider, email or supplier action is executed. */
 export function applyCaseCommand(
   source: DemoState,
@@ -206,6 +236,7 @@ export function applyCaseCommand(
     "edit-line",
     "product",
     "add-line",
+    "add-lines",
     "remove-line",
     "place",
     "transport",
@@ -237,23 +268,17 @@ export function applyCaseCommand(
       });
       break;
     }
-    case "add-line": {
-      const product = productById(command.productId, state);
-      let number = quote.lineSequence ?? 1;
-      while (
-        quote.lines.some((line) => line.id === `${quote.id}-line-${number}`)
-      )
-        number++;
-      quote.lines.push({
-        id: `${quote.id}-line-${number}`,
-        ...lineReference(product),
-        qty: 1,
-        price: product.price,
-        cost: product.cost,
-      });
-      quote.lineSequence = number + 1;
+    case "add-line":
+      addLine(quote, productById(command.productId, state), 1);
       break;
-    }
+    case "add-lines":
+      for (const line of command.lines)
+        addLine(
+          quote,
+          productById(line.productId, state),
+          parseCaseNumber(line.qty, true),
+        );
+      break;
     case "remove-line": {
       if (!quote.lines.some((line) => line.id === command.lineId))
         throw new Error("Položka už není dostupná.");
@@ -296,21 +321,7 @@ export function applyCaseCommand(
         }
       });
       if (existing) existing.qty = km;
-      else {
-        let number = quote.lineSequence ?? 1;
-        while (
-          quote.lines.some((line) => line.id === `${quote.id}-line-${number}`)
-        )
-          number++;
-        quote.lines.push({
-          id: `${quote.id}-line-${number}`,
-          ...lineReference(product),
-          qty: km,
-          price: product.price,
-          cost: product.cost,
-        });
-        quote.lineSequence = number + 1;
-      }
+      else addLine(quote, product, km);
       log(`Doprava ${String(km).replace(".", ",")} km podle Mapy.com`);
       break;
     }
