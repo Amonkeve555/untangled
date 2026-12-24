@@ -76,7 +76,7 @@ export function BillingCard({
     }
   };
   return (
-    <Card className="due-card billing-card">
+    <Card className="billing-card">
       <h3>{order.quoteId ? "Fakturace" : "Cena a fakturace"}</h3>
       {status !== "open" && (
         <span className={`due-tag ${status === "due" ? "soon" : ""}`}>

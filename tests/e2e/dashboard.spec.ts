@@ -168,8 +168,9 @@ test("today view ranks urgent mail and shows next steps of cases, purchases and 
     /Terasová prkna.*Zařadit do trasy/,
     /OSB desky.*Zařadit do trasy/,
     /KVH hranoly.*Zajistit materiál/,
+    /Poptávka – terasová prkna.*Vyfakturovat/,
   ]);
-  await expect(page.locator(".steps-count")).toHaveText("3");
+  await expect(page.locator(".steps-count")).toHaveText("4");
   await expect(
     page.getByRole("link", { name: /Schválit nákupy/ }),
   ).toContainText("Návrhy ke schválení: 1");
