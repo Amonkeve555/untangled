@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDemoRepository, useOwnCompany } from "@/demo/repository";
 import {
@@ -8,6 +8,7 @@ import {
   editDemoReply,
   ensureDemoQuote,
   filterRecipientMails,
+  inboxMails,
   inboxRecipients,
   mailRecipient,
 } from "@/domain/inbox";
@@ -25,9 +26,13 @@ import {
   ThreadEntries,
   threadTimeline,
 } from "@/features/mail/thread";
-import { setConversationHandled } from "@/domain/conversations";
+import {
+  conversationQuote,
+  setConversationHandled,
+} from "@/domain/conversations";
 import { mailThread, splitQuoted, threadSizes } from "@/domain/mail-thread";
-import { replyEnvelope } from "@/domain/mail-sync";
+import { replyAddress, replyEnvelope } from "@/domain/mail-sync";
+import { customers, customersHref, findCustomer } from "@/domain/customers";
 import { sentOffers } from "@/domain/offer";
 import {
   isAnswered,
@@ -237,6 +242,11 @@ export function Inbox() {
     let index = -1;
     setPending(true);
     const result = await repository.update((state) => {
+      const open = conversationQuote(state, selected.id);
+      if (open) {
+        index = state.quotes.indexOf(open);
+        return editDemoReply(state, selected.id, draft);
+      }
       // A calculation makes the message an inquiry.
       const marked = isRealMail(selected)
         ? setMailInquiry(state, selected.id, true)
@@ -259,17 +269,18 @@ export function Inbox() {
     const answer = await ai.request({ task: "reply", mailId: id });
     if (answer) setSuggestion({ id, text: answer });
   };
+  // Drafts are typed outside this state, so the list is put together only after a save.
+  const knownCustomers = useMemo(
+    () => (repository.ready ? customers(repository.state) : []),
+    [repository.ready, repository.state],
+  );
   if (!repository.ready)
     return (
       <div className="card inbox-placeholder" role="status">
         Načítání zpráv…
       </div>
     );
-  const existing =
-    selected &&
-    repository.state.quotes.find(
-      (quote) => repository.state.mails[quote.mail]?.id === selected.id,
-    );
+  const existing = selected && conversationQuote(repository.state, selected.id);
   const approved =
     !!selected && isAnswered(selected) && unsaved[selected.id] === undefined;
   // A message from a connected mailbox gets a real reply instead of the demo approval.
@@ -279,6 +290,10 @@ export function Inbox() {
   const handled = !!selected && isHandled(selected);
   const sender = senderParts(selected?.from ?? "");
   const thread = selected ? mailThread(repository.state, selected.id) : [];
+  const address = selected && replyAddress(selected)?.toLowerCase();
+  const customer = address
+    ? knownCustomers.find(({ email }) => email === address)
+    : selected && findCustomer(knownCustomers, selected.id);
   const timeline = selected
     ? threadTimeline(thread, selected.id, sentOffers(repository.state, thread))
     : { before: [], after: [] };
@@ -303,7 +318,7 @@ export function Inbox() {
             aria-pressed={!recipientAddress && !unassigned && !todo}
             onClick={() => navigate(undefined, "", false, false)}
           >
-            Vše<span>{repository.state.mails.length}</span>
+            Vše<span>{inboxMails(repository.state).length}</span>
           </Button>
           {addresses.map((address) => (
             <Button
@@ -317,7 +332,7 @@ export function Inbox() {
               </span>
             </Button>
           ))}
-          {repository.state.mails.some(
+          {inboxMails(repository.state).some(
             (mail) => !mailRecipient(repository.state, mail),
           ) && (
             <Button
@@ -634,6 +649,14 @@ export function Inbox() {
                       {real ? "" : " · ukázka"}
                       {received && ` · přijato ${received}`}
                     </small>
+                    {customer && (
+                      <Link
+                        className="mail-customer"
+                        href={customersHref(customer.id)}
+                      >
+                        Karta zákazníka ↗
+                      </Link>
+                    )}
                   </div>
                 </div>
                 <MailBody key={selected.id} body={selected.body} />

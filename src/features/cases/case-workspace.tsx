@@ -27,8 +27,11 @@ import {
   type CaseCommand,
 } from "@/domain/cases";
 import { formatMoney } from "@/domain/dashboard";
+import { customersHref } from "@/domain/customers";
 import { inboxHref } from "@/domain/inbox";
+import { isWrittenInquiry } from "@/domain/mail-flags";
 import { offerStatus } from "@/domain/offer";
+import { WrittenInquiry } from "./inquiry";
 
 const sections = [
   ["overview", "Přehled"],
@@ -65,9 +68,14 @@ export function CaseWorkspace({ quoteId }: { quoteId?: string }) {
             Od poptávky až po doručení. Každý případ má vlastní souvislosti.
           </p>
         </div>
-        <Link className="button primary" href="/inbox">
-          Nová poptávka z e-mailu ↗
-        </Link>
+        <div className="case-actions">
+          <Link className="button primary" href="/cases/new">
+            Nová poptávka
+          </Link>
+          <Link className="button" href="/inbox">
+            Vybrat z e-mailů ↗
+          </Link>
+        </div>
       </div>
       <div className="case-card-grid">
         {repository.state.quotes.map((quote) => (
@@ -87,7 +95,10 @@ export function CaseWorkspace({ quoteId }: { quoteId?: string }) {
       {!repository.state.quotes.length && (
         <Card>
           <h3>Zatím tu nejsou žádné kalkulace</h3>
-          <p>Otevřete poptávku v E-mailech a vytvořte z ní kalkulaci.</p>
+          <p>
+            Otevřete poptávku v E-mailech, nebo zapište novou, když zákazník
+            zavolá či přijde.
+          </p>
         </Card>
       )}
       <p className="case-muted">
@@ -235,7 +246,12 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
       | "deliver",
     message: string,
   ) => run({ kind, quoteId }, message);
-  const sourceLink = (
+  const written = isWrittenInquiry(mail);
+  const sourceLink = written ? (
+    <Button className="button" onClick={() => go("communication")}>
+      Zobrazit poptávku
+    </Button>
+  ) : (
     <Link
       className="button"
       href={inboxHref(mail.id)}
@@ -348,7 +364,7 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
         </div>
         <div className="case-progress">
           {[
-            "E-mail",
+            written ? "Poptávka" : "E-mail",
             "Kalkulace",
             "Nabídka",
             "Zakázka",
@@ -439,7 +455,12 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
           tabIndex={0}
         >
           {section === "overview" && <CaseOverview {...viewProps} />}
-          {section === "communication" && <CaseCommunication {...viewProps} />}
+          {section === "communication" &&
+            (written ? (
+              <WrittenInquiry {...viewProps} />
+            ) : (
+              <CaseCommunication {...viewProps} />
+            ))}
           {section === "calculation" && <CaseCalculation {...viewProps} />}
           {section === "purchasing" && <CasePurchasing {...viewProps} />}
           {section === "delivery" && <CaseDelivery {...viewProps} />}
@@ -514,6 +535,9 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
             </dl>
             <div className="case-side-links">
               {sourceLink}
+              <Link className="button" href={customersHref(quote.id)}>
+                Karta zákazníka ↗
+              </Link>
               <Link className="button" href="/?view=pipeline">
                 Průběh zakázek ↗
               </Link>

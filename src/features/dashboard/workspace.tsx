@@ -25,6 +25,8 @@ import { WorkspaceHistory } from "@/features/settings/history";
 import { CompanyDocuments } from "@/features/settings/documents";
 import { AccessReviewSettings } from "@/features/settings/access-review";
 import { CompanySettings } from "@/features/settings/company";
+import { Customers } from "@/features/customers/customers";
+import { NewInquiry } from "@/features/cases/inquiry";
 // The texts grow with every release and few people open them.
 const News = dynamic(() =>
   import("@/features/settings/news").then((module) => module.News),
@@ -33,10 +35,13 @@ export function Workspace({
   section = "overview",
   quoteId,
   orderId,
+  recordId,
 }: {
   section?: WorkspaceSection;
   quoteId?: string;
   orderId?: string;
+  /** Any record of the customer to show. */
+  recordId?: string;
 }) {
   const repository = useDemoRepository();
   const params = useSearchParams(),
@@ -137,6 +142,10 @@ export function Workspace({
               <Inventory />
             ) : section === "case" ? (
               <CaseWorkspace quoteId={quoteId} />
+            ) : section === "inquiry" ? (
+              <NewInquiry />
+            ) : section === "customers" ? (
+              <Customers recordId={recordId} />
             ) : section === "inbox" ? (
               <Inbox />
             ) : section === "mail-settings" ? (

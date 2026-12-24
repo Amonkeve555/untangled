@@ -2,6 +2,24 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.20.0 – 24. 12. 2026
+
+Kalkulaci založíte i zákazníkovi, který zavolal, a u každého zákazníka vidíte celou historii.
+
+### Nové
+
+- **Nová poptávka bez e-mailu.** Tlačítko je na Přehledu. Zapíšete, kdo volal nebo přišel a co chce, a rovnou počítáte cenu. Z poznámky umí AI navrhnout položky stejně jako z e-mailu.
+- **Nabídka i bez poptávky v e-mailu.** Když doplníte adresu zákazníka, nabídka odejde z vaší schránky. Jeho odpověď se sama připojí ke stejné kalkulaci.
+- **Zákazníci.** Nová položka v menu. U každého zákazníka jsou jeho e-maily, nabídky, zakázky, kontakt a součet zakázek. Hledá se podle jména, telefonu, e-mailu i zakázky, bez ohledu na háčky a čárky.
+- **Karta zákazníka** se otevře i z e-mailu a ze zakázky. Novou poptávku z ní založíte s vyplněným kontaktem.
+
+### Změněno
+
+- U další zprávy ze stejné konverzace E-maily otevřou rozdělanou kalkulaci. Dřív nabízely založit druhou.
+- Prázdná kalkulace na Přehledu neukazuje cenu 0 Kč.
+
+Zákazníci se skládají z toho, co ve firmě už je, nic se nezakládá ručně. Dva lidé stejného jména se nesmíchají. Databáze se nemění, dá se vrátit na 0.19.0 (poptávky založené ručně by se tam ukázaly mezi e-maily jako ukázkové).
+
 ## 0.19.0 – 24. 12. 2026
 
 E-mail vyřízený po telefonu zmizí jedním klikem a zákazníkovi, který mlčí, připomenete nabídku.

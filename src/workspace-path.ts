@@ -2,7 +2,7 @@
 export function isWorkspacePath(pathname: string) {
   return (
     pathname === "/" ||
-    /^\/(inbox|cases|orders|inventory|purchases|deliveries|settings)(\/|$)/.test(
+    /^\/(inbox|cases|orders|customers|inventory|purchases|deliveries|settings)(\/|$)/.test(
       pathname,
     )
   );

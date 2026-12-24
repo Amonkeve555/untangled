@@ -1,6 +1,6 @@
 # Offers for customers
 
-A calculation made from a real e-mail (`imap-…`) can leave the application as an offer: a PDF with the company's own details, sent from its connected mailbox after a person reviewed it. A calculation made from a sample message keeps the simulated approval and prints a document marked **UKÁZKA**.
+A calculation made from a real e-mail (`imap-…`) or from an inquiry an own company wrote down by hand (docs/CUSTOMERS.md) can leave the application as an offer: a PDF with the company's own details, sent from its connected mailbox after a person reviewed it. A calculation made from a sample message keeps the simulated approval and prints a document marked **UKÁZKA**.
 
 ## Path
 

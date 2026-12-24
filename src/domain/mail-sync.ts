@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { DemoState } from "@/demo/schema";
-import { mailThread, threadKey } from "./mail-thread";
+import { isWrittenInquiry } from "./mail-flags";
+import { mailThread, threadKey, writtenSubject } from "./mail-thread";
 
 /** A message read from a connected mailbox. All text is untrusted content. */
 export type FetchedMail = {
@@ -478,6 +479,9 @@ export function replyAddress(mail: DemoState["mails"][number]) {
   return z.email().max(320).safeParse(candidate).success ? candidate : null;
 }
 
+export const connectedMailboxes = (state: DemoState) =>
+  (state.mailboxes ?? []).filter((box) => box.connection === "connected");
+
 export type ReplyEnvelope = {
   mailboxId: string;
   from: string;
@@ -485,16 +489,31 @@ export type ReplyEnvelope = {
   subject: string;
   inReplyTo?: string;
 };
-/** Recipient and subject of a reply are fixed by the original message, never free text. */
+/**
+ * Recipient and subject of a reply are fixed by the original message, never free text. An
+ * inquiry written down by hand has no message to reply to: it starts a new conversation from
+ * its mailbox, or from the first connected one.
+ */
 export function replyEnvelope(
   state: DemoState,
   mailId: string,
 ): ReplyEnvelope | null {
   const mail = state.mails.find((item) => item.id === mailId);
-  if (!mail?.mailboxId) return null;
-  const box = (state.mailboxes ?? []).find((b) => b.id === mail.mailboxId);
+  if (!mail) return null;
+  const connected = connectedMailboxes(state);
+  const written = isWrittenInquiry(mail);
+  const box =
+    connected.find((item) => item.id === mail.mailboxId) ??
+    (written ? connected[0] : undefined);
   const to = replyAddress(mail);
-  if (!box || box.connection !== "connected" || !to) return null;
+  if (!box || !to) return null;
+  if (written)
+    return {
+      mailboxId: box.id,
+      from: box.address,
+      to,
+      subject: writtenSubject(mail),
+    };
   const messageId = (mail as { messageId?: unknown }).messageId;
   return {
     mailboxId: box.id,

@@ -1,6 +1,12 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from "react";
 import { inboxHref } from "@/domain/inbox";
 import { useHydrated } from "@/demo/repository";
 import { useCloudStore } from "@/demo/cloud-provider";
@@ -69,6 +75,16 @@ const pageCopy = {
     "Detail zakázky",
     "Kalkulace, materiál a doručení v souvislostech.",
   ],
+  inquiry: [
+    "OD POPTÁVKY PO DORUČENÍ",
+    "Nová poptávka",
+    "Pro zákazníka, který zavolal nebo přišel osobně.",
+  ],
+  customers: [
+    "HISTORIE A KONTAKTY",
+    "Zákazníci",
+    "E-maily, nabídky a zakázky každého zákazníka na jednom místě.",
+  ],
   orders: [
     "OD PŘIJETÍ PO DORUČENÍ",
     "Zakázky",
@@ -107,14 +123,37 @@ const ownCompanyCopy: Partial<Record<WorkspaceSection, string>> = {
   settings: "Integrace, dodavatelé a data firmy přehledně.",
   suppliers: "Adresář dodavatelů propojený s materiály a nákupem.",
 };
-const navigation = [
-  ["Přehled", "/"],
-  ["E-maily", inboxHref()],
-  ["Zakázky", "/orders"],
-  ["Sklad", "/inventory"],
-  ["Nákup", "/purchases"],
-  ["Rozvozy", "/deliveries"],
+const navigation: {
+  label: string;
+  href: string;
+  icon: ComponentProps<typeof Icon>;
+}[] = [
+  { label: "Přehled", href: "/", icon: { index: 0 } },
+  { label: "E-maily", href: inboxHref(), icon: { index: 1 } },
+  { label: "Zakázky", href: "/orders", icon: { index: 2 } },
+  {
+    label: "Zákazníci",
+    href: "/customers",
+    icon: {
+      path: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-6.5 9c.5-3.6 3-5.5 6.5-5.5s6 1.9 6.5 5.5M16 4.3a3.5 3.5 0 0 1 0 6.4M18.2 14.9c1.9.8 3 2.5 3.3 5.1",
+    },
+  },
+  { label: "Sklad", href: "/inventory", icon: { index: 3 } },
+  { label: "Nákup", href: "/purchases", icon: { index: 4 } },
+  { label: "Rozvozy", href: "/deliveries", icon: { index: 5 } },
 ];
+/** The navigation item of a section; the others belong to settings. */
+const navigationOf: Partial<Record<WorkspaceSection, string>> = {
+  overview: "/",
+  inbox: inboxHref(),
+  case: "/orders",
+  inquiry: "/orders",
+  orders: "/orders",
+  customers: "/customers",
+  inventory: "/inventory",
+  purchasing: "/purchases",
+  deliveries: "/deliveries",
+};
 export function AppShell({
   children,
   section = "overview",
@@ -143,33 +182,8 @@ export function AppShell({
     .map((part) => Array.from(part)[0])
     .join("")
     .toLocaleUpperCase("cs");
-  const settingsSection = [
-    "settings",
-    "company",
-    "news",
-    "suppliers",
-    "ai-settings",
-    "mail-settings",
-    "history",
-    "actions",
-    "documents",
-    "access",
-    "team",
-  ].includes(section);
-  const activeNav =
-    section === "deliveries"
-      ? 5
-      : section === "purchasing"
-        ? 4
-        : section === "inventory"
-          ? 3
-          : section === "case" || section === "orders"
-            ? 2
-            : section === "inbox"
-              ? 1
-              : section === "overview"
-                ? 0
-                : -1;
+  const activeNav = navigationOf[section],
+    settingsSection = !activeNav;
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
   const moreButton = useRef<HTMLButtonElement>(null);
@@ -208,14 +222,14 @@ export function AppShell({
         </h2>
         <nav aria-label="Hlavní navigace">
           <div className="navlabel">PRACOVNÍ PLOCHA</div>
-          {navigation.map(([label, href], i) => (
+          {navigation.map(({ label, href, icon }, i) => (
             <Link
               key={href}
               href={href}
-              className={`${i === activeNav ? "active" : ""} ${i > 2 ? "desktop-nav" : ""}`}
-              aria-current={i === activeNav ? "page" : undefined}
+              className={`${href === activeNav ? "active" : ""} ${i > 2 ? "desktop-nav" : ""}`}
+              aria-current={href === activeNav ? "page" : undefined}
             >
-              <Icon index={i} />
+              <Icon {...icon} />
               <span>{label}</span>
             </Link>
           ))}
@@ -252,17 +266,15 @@ export function AppShell({
             {moreOpen && (
               <div id="more-navigation" className="more-navigation">
                 {[
-                  ...navigation
-                    .slice(3)
-                    .map(([label, href], i) => ({ label, href, icon: i + 3 })),
+                  ...navigation.slice(3),
                   {
                     label: "Nastavení",
                     href: "/settings",
-                    icon: 8,
+                    icon: { index: 8 },
                   },
                 ].map((item) => (
                   <Link key={item.href} href={item.href}>
-                    <Icon index={item.icon} />
+                    <Icon {...item.icon} />
                     {item.label}
                   </Link>
                 ))}
@@ -340,13 +352,20 @@ export function AppShell({
               {(ownCompany && ownCompanyCopy[section]) || pageCopy[section][2]}
             </p>
           </div>
-          <Link
-            className="button heading-action"
-            href={section === "overview" ? inboxHref() : "/"}
-          >
-            {section === "overview" ? "Otevřít e-maily" : "Zpět na přehled"}{" "}
-            <span aria-hidden="true">↗</span>
-          </Link>
+          <div className="heading-actions">
+            {section === "overview" && (
+              <Link className="button heading-new" href="/cases/new">
+                <span aria-hidden="true">+</span> Nová poptávka
+              </Link>
+            )}
+            <Link
+              className="button heading-action"
+              href={section === "overview" ? inboxHref() : "/"}
+            >
+              {section === "overview" ? "Otevřít e-maily" : "Zpět na přehled"}{" "}
+              <span aria-hidden="true">↗</span>
+            </Link>
+          </div>
         </header>
         {children}
         <footer>

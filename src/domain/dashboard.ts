@@ -124,7 +124,8 @@ function normalizedRows(state: DemoState): PipelineRow[] {
         : quote.state === "Koncept"
           ? 1
           : 2,
-      net: quoteNet(quote),
+      // An empty calculation has no price yet, which is not the same as zero.
+      net: quote.lines.length ? quoteNet(quote) : null,
       href: caseHref(quote.id),
       meta: quote.place || "Bez místa",
       ...(order ? { orderId: order.id! } : {}),

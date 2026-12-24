@@ -80,6 +80,8 @@ Demo and separately created empty companies: [selection and creation](docs/EMPTY
 
 Offers for customers (company details, PDF, sending from the company's mailbox): [path and rules](docs/OFFERS.md).
 
+Inquiries without an e-mail and the list of customers: [rules](docs/CUSTOMERS.md).
+
 Price of a standalone order and the reminder to invoice delivered work: [rules](docs/BILLING.md).
 
 Dashboard today view (urgent mail, next steps of cases, deadlines, route warnings): [sections and ordering rules](docs/DASHBOARD_TODAY.md).

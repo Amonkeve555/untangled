@@ -2,9 +2,10 @@
 import { AddressInput } from "@/components/address-input";
 import { CompanyDocuments } from "@/features/settings/documents";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card } from "@/components/ui";
+import { useDraftWarning } from "@/components/use-draft-warning";
 import {
   useCompanyLabel,
   useDemoRepository,
@@ -25,6 +26,7 @@ import {
   ordersToInvoice,
 } from "@/domain/billing";
 import { formatMoney } from "@/domain/totals";
+import { customersHref } from "@/domain/customers";
 import { BillingCard } from "./billing";
 import { DueDateCard } from "./due-date";
 import {
@@ -85,17 +87,6 @@ function FieldsForm({
       ))}
     </div>
   );
-}
-function useDraftWarning(dirty: boolean) {
-  useEffect(() => {
-    if (!dirty) return;
-    const leave = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = "";
-    };
-    window.addEventListener("beforeunload", leave);
-    return () => window.removeEventListener("beforeunload", leave);
-  }, [dirty]);
 }
 export function Orders({ orderId }: { orderId?: string }) {
   const repository = useDemoRepository();
@@ -701,6 +692,9 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
                 </Button>
               )}
               <Link href={deliveriesHref(id)}>Otevřít plán rozvozů ↗</Link>
+              {order.customer.trim() && (
+                <Link href={customersHref(id)}>Karta zákazníka ↗</Link>
+              )}
               <Link href="/?view=pipeline">Zobrazit pipeline ↗</Link>
             </div>
           </Card>

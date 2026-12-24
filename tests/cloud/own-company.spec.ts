@@ -324,6 +324,64 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
   );
   await expect(firstSteps, "everything is done").toHaveCount(0);
 
+  // A customer calls: the inquiry is written down and leads to its own calculation.
+  await page.getByRole("link", { name: "Nová poptávka" }).click();
+  await expect(page).toHaveURL(/\/cases\/new$/);
+  await page.getByLabel("Zákazník", { exact: true }).fill("Eva Černá");
+  await page.getByLabel("Co poptává").fill("Dubové schody");
+  await page.getByRole("textbox", { name: "Telefon" }).fill("777 111 222");
+  await page.getByLabel("Poznámka").fill("Schody do patra, 14 stupňů.");
+  await page.getByRole("button", { name: "Uložit a spočítat cenu" }).click();
+  await expect(page).toHaveURL(/\/cases\/N-1002\?section=calculation/);
+  await page
+    .getByRole("button", { name: "+ Přidat položku", exact: true })
+    .click();
+  await expect(page.locator(".case-totals")).toContainText("700");
+  await page
+    .getByRole("button", { name: "Schválit nabídku", exact: true })
+    .click();
+  await expect(page.locator(".offer-panel")).toContainText(
+    "E-mail zákazníka tu chybí.",
+  );
+  await page.getByRole("tab", { name: "Komunikace", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Zavolat" })).toHaveAttribute(
+    "href",
+    "tel:777111222",
+  );
+  await page.getByRole("textbox", { name: "E-mail" }).fill("eva@");
+  await page.getByRole("button", { name: "Uložit změny" }).click();
+  await expect(page.locator(".case-error")).toContainText("Zkontrolujte");
+  await page
+    .getByRole("textbox", { name: "E-mail" })
+    .fill("eva@example.invalid");
+  await page.getByRole("button", { name: "Uložit změny" }).click();
+  await expect(page.locator(".case-notice")).toContainText("Poptávka uložena.");
+  await expect(page).toHaveTitle("Untangle | Pracovní prostor");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("tab", { name: "Kalkulace", exact: true }).click();
+  await page.getByRole("button", { name: "Odeslat zákazníkovi…" }).click();
+  await expect(dialog).toContainText("Cenová nabídka: Dubové schody");
+  await expect(dialog).toContainText("eva@example.invalid");
+  await dialog.getByRole("button", { name: "Zrušit" }).click();
+  // It is not an e-mail, so the inbox stays as it was.
+  await page.goto("/inbox");
+  await expect(page.locator(".mail-list-row")).toHaveCount(1);
+  await page
+    .locator(".mail-sender")
+    .getByRole("link", { name: "Karta zákazníka" })
+    .click();
+  await expect(page.locator(".customer-hero")).toContainText(
+    "Dvořáková s.r.o.",
+  );
+  await expect(page.locator(".customer-records").first()).toContainText(
+    "N-1001",
+  );
+  await page.getByRole("link", { name: "Všichni zákazníci" }).click();
+  await expect(page.locator(".customer-list li")).toHaveCount(2);
+  await page.getByLabel("Hledat zákazníka").fill("cerna 777111222");
+  await expect(page.locator(".customer-list li")).toHaveCount(1);
+  await expect(page.locator(".customer-list li")).toContainText("Eva Černá");
+
   // Real records are never called samples, on any screen of the daily work.
   for (const path of [
     "/",
@@ -336,6 +394,10 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
     "/cases/N-1001?section=purchasing",
     "/cases/N-1001?section=delivery",
     "/cases/N-1001?section=documents",
+    "/cases/new",
+    "/cases/N-1002?section=communication",
+    "/customers",
+    "/customers/N-1002",
     "/orders",
     "/inventory",
     "/purchases",

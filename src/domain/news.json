@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.20.0",
+    "date": "24. 12. 2026",
+    "summary": "Kalkulaci založíte i zákazníkovi, který zavolal, a u každého zákazníka vidíte celou historii.",
+    "groups": [
+      {
+        "title": "Nové",
+        "items": [
+          {
+            "lead": "Nová poptávka bez e-mailu.",
+            "text": "Tlačítko je na Přehledu. Zapíšete, kdo volal nebo přišel a co chce, a rovnou počítáte cenu. Z poznámky umí AI navrhnout položky stejně jako z e-mailu."
+          },
+          {
+            "lead": "Nabídka i bez poptávky v e-mailu.",
+            "text": "Když doplníte adresu zákazníka, nabídka odejde z vaší schránky. Jeho odpověď se sama připojí ke stejné kalkulaci."
+          },
+          {
+            "lead": "Zákazníci.",
+            "text": "Nová položka v menu. U každého zákazníka jsou jeho e-maily, nabídky, zakázky, kontakt a součet zakázek. Hledá se podle jména, telefonu, e-mailu i zakázky, bez ohledu na háčky a čárky."
+          },
+          {
+            "lead": "Karta zákazníka",
+            "text": "se otevře i z e-mailu a ze zakázky. Novou poptávku z ní založíte s vyplněným kontaktem."
+          }
+        ]
+      },
+      {
+        "title": "Změněno",
+        "items": [
+          {
+            "lead": "",
+            "text": "U další zprávy ze stejné konverzace E-maily otevřou rozdělanou kalkulaci. Dřív nabízely založit druhou."
+          },
+          {
+            "lead": "",
+            "text": "Prázdná kalkulace na Přehledu neukazuje cenu 0 Kč."
+          }
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.19.0",
     "date": "24. 12. 2026",
     "summary": "E-mail vyřízený po telefonu zmizí jedním klikem a zákazníkovi, který mlčí, připomenete nabídku.",

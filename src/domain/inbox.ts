@@ -1,16 +1,24 @@
 import fixtures from "@/demo/fixtures.json";
 import type { DemoState } from "@/demo/schema";
 import { getProducts } from "@/demo/case-adapter";
-import { isAnswered, isRealMail, senderParts } from "./mail-flags";
+import {
+  isAnswered,
+  isRealMail,
+  isWrittenInquiry,
+  senderParts,
+} from "./mail-flags";
 export type InboxProvider = string;
 export const inboxHref = (mailId?: string) =>
   "/inbox" + (mailId ? `?mail=${encodeURIComponent(mailId)}` : "");
+/** Messages of the inbox: everything except inquiries written down by hand. */
+export const inboxMails = (state: DemoState) =>
+  state.mails.filter((mail) => !isWrittenInquiry(mail));
 export function filterMails(
   state: DemoState,
   provider: InboxProvider,
   mailboxId?: string,
 ) {
-  return state.mails.filter(
+  return inboxMails(state).filter(
     (mail) =>
       (provider === "Vše" || mail.provider === provider) &&
       (!mailboxId || mail.mailboxId === mailboxId),
@@ -35,7 +43,7 @@ export function inboxRecipients(state: DemoState) {
   return [
     ...new Set([
       ...(state.mailboxes ?? []).map((box) => box.address),
-      ...state.mails
+      ...inboxMails(state)
         .map((mail) => mailRecipient(state, mail))
         .filter((address): address is string => !!address),
     ]),
@@ -46,7 +54,7 @@ export function filterRecipientMails(
   address?: string,
   unassigned = false,
 ) {
-  return state.mails.filter((mail) =>
+  return inboxMails(state).filter((mail) =>
     unassigned
       ? !mailRecipient(state, mail)
       : !address || mailRecipient(state, mail) === address,
@@ -99,8 +107,8 @@ const samplePresets: Record<string, [number, number][]> = {
   "demo-mail-2": [[1, 20]],
 };
 /**
- * The calculation of an inquiry, created on first use. Real mail starts with no lines:
- * the person fills them in from the company's own goods.
+ * The calculation of an inquiry, created on first use. Only samples come with lines; for a
+ * real or written down inquiry the person fills them in from the company's own goods.
  */
 export function ensureDemoQuote(state: DemoState, id: string) {
   const index = mailIndex(state, id),
@@ -112,9 +120,10 @@ export function ensureDemoQuote(state: DemoState, id: string) {
   const goods = new Set(
     getProducts(state).map((product) => product.legacyIndex),
   );
-  const preset = isRealMail(mail)
-    ? []
-    : (samplePresets[id] ?? [[5, 10]]).filter(([pid]) => goods.has(pid));
+  const preset =
+    isRealMail(mail) || isWrittenInquiry(mail)
+      ? []
+      : (samplePresets[id] ?? [[5, 10]]).filter(([pid]) => goods.has(pid));
   const used = new Set(state.quotes.map((quote) => quote.id));
   let sequence = 1001;
   while (used.has(`N-${sequence}`)) sequence++;
