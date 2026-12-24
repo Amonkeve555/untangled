@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useAiConnection } from "@/features/ai/client";
-import { useDemoRepository } from "@/demo/repository";
+import { useDemoRepository, useOwnCompany } from "@/demo/repository";
 import type { AssistantCommand } from "@/domain/assistant";
 import type { DemoState } from "@/demo/schema";
 import { destinationForTab } from "@/domain/dashboard";
@@ -17,6 +17,7 @@ export function Assistant({
   onClose: () => void;
 }) {
   const repository = useDemoRepository();
+  const ownCompany = useOwnCompany();
   const [draft, setDraft] = useState("");
   const [apiMode, setApiMode] = useState(false),
     [saveError, setSaveError] = useState("");
@@ -170,7 +171,7 @@ export function Assistant({
             </span>
             <div>
               <h2 id="assistant-title">AI asistent</h2>
-              <small>Váš přehled o firmě · demo</small>
+              <small>Váš přehled o firmě{ownCompany ? "" : " · demo"}</small>
             </div>
           </div>
         </div>
@@ -207,7 +208,9 @@ export function Assistant({
                     ? hosted
                       ? "✦ Asistent · AI"
                       : "✦ Asistent · API / fiktivní ukázka"
-                    : "✦ Asistent · simulace"}
+                    : ownCompany
+                      ? "✦ Asistent · podle pravidel"
+                      : "✦ Asistent · simulace"}
                 </small>
                 <p>{message.a}</p>
                 <Link className="button" href={destinationForTab(message.tab)}>
@@ -266,7 +269,9 @@ export function Assistant({
             ? "AI odpovídá z dat vaší firmy · nic neodesílá ani neschvaluje · ověřte důležité údaje"
             : useApi
               ? "API používá výchozí fiktivní ukázku · bez webu a externích akcí"
-              : "Ukázková pravidla · bez živé AI a webového vyhledávání"}
+              : ownCompany
+                ? "Odpovídá podle pevných pravidel z dat vaší firmy · bez živé AI"
+                : "Ukázková pravidla · bez živé AI a webového vyhledávání"}
         </small>
         <div className="assistant-connection">
           <Button

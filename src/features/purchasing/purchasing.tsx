@@ -3,7 +3,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card } from "@/components/ui";
-import { useDemoRepository } from "@/demo/repository";
+import {
+  useCompanyLabel,
+  useDemoRepository,
+  useOwnCompany,
+} from "@/demo/repository";
+import { receiptNotice } from "@/domain/stock";
 import {
   purchaseHref,
   purchaseRows,
@@ -20,6 +25,8 @@ const filters = [
 ] as const;
 export function Purchasing() {
   const repository = useDemoRepository();
+  const ownCompany = useOwnCompany(),
+    label = useCompanyLabel();
   const params = useSearchParams(),
     router = useRouter();
   const [query, setQuery] = useState("");
@@ -83,8 +90,15 @@ export function Purchasing() {
         command.kind === "purchase-create"
           ? "Návrh uložen. Žádná objednávka nebyla odeslána."
           : command.kind === "purchase-approve"
-            ? "Nákup schválen pouze v demo režimu."
-            : "Příjem potvrzen (demo). Stav skladu se nezměnil.",
+            ? ownCompany
+              ? "Nákup schválen. Objednejte ho u dodavatele, aplikace nic neposílá."
+              : "Nákup schválen pouze v demo režimu."
+            : receiptNotice(
+                repository.state,
+                repository.state.purchases.find(
+                  (purchase) => purchase.id === command.purchaseId,
+                ),
+              ),
       );
       if (command.kind === "purchase-create")
         router.push(purchaseHref(`manual-${command.requestId}`), {
@@ -262,7 +276,7 @@ export function Purchasing() {
                     </td>
                     <td>
                       <span className={`purchase-badge ${row.status}`}>
-                        {statusLabel[row.status]}
+                        {label(statusLabel[row.status])}
                       </span>
                       {row.overlaps.length > 0 && (
                         <small className="purchase-warning-text">

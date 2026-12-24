@@ -77,9 +77,23 @@ export function setMailInquiry(state: DemoState, id: string, inquiry: boolean) {
   return updateMail(state, id, (mail) => ({ ...mail, inquiry }));
 }
 
+/** When the reply left the connected mailbox; only a confirmed send records it. */
+export function replySentAt(mail: Mail) {
+  const value = (mail as { sentAt?: unknown }).sentAt;
+  return typeof value === "string" ? value : null;
+}
+
+/**
+ * A sample counts as answered once its reply is approved. Real mail only after the reply
+ * was really sent: an approval flag without a send time means nobody wrote back.
+ */
+export function isAnswered(mail: Mail) {
+  return !!mail.sent && (!isRealMail(mail) || replySentAt(mail) !== null);
+}
+
 /** Waiting for someone: unanswered samples; real mail when unread, an inquiry or marked to handle. */
 export function needsAttention(mail: Mail) {
-  if (mail.sent) return false;
+  if (isAnswered(mail)) return false;
   return isRealMail(mail)
     ? isUnread(mail) || isInquiry(mail) || mailPriority(mail) !== null
     : true;
@@ -129,8 +143,8 @@ export function filterMails<T extends Mail>(mails: T[], filters: MailFilters) {
     }
     if (filters.read === "unread" && !isUnread(mail)) return false;
     if (filters.read === "read" && isUnread(mail)) return false;
-    if (filters.handled === "open" && mail.sent) return false;
-    if (filters.handled === "done" && !mail.sent) return false;
+    if (filters.handled === "open" && isAnswered(mail)) return false;
+    if (filters.handled === "done" && !isAnswered(mail)) return false;
     if (filters.inquiry === "yes" && !isInquiry(mail)) return false;
     if (filters.inquiry === "no" && isInquiry(mail)) return false;
     return true;

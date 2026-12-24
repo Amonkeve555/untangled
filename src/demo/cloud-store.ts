@@ -30,6 +30,16 @@ export type CloudSnapshot = {
   state: DemoState;
 };
 export type SaveResult = { state: DemoState | null; error: string | null };
+/** The change itself was refused before anything was sent to the server. */
+class RefusedChange extends Error {
+  constructor(reason: unknown) {
+    super(
+      reason instanceof Error && !("issues" in reason)
+        ? reason.message
+        : "Změnu nejde uložit, některý údaj není platný.",
+    );
+  }
+}
 
 /** One store per mounted session. Never cached in browser storage or shared across users. */
 export class CloudStore {
@@ -255,7 +265,11 @@ export class CloudStore {
                 selectionVersion: snapshot.selectionVersion,
               }
             : undefined;
-          state = demoSchema.parse(command(structuredClone(snapshot.state)));
+          try {
+            state = demoSchema.parse(command(structuredClone(snapshot.state)));
+          } catch (error) {
+            throw new RefusedChange(error);
+          }
           // Small edits (one e-mail marked read, a draft) send only the changed rows.
           sentPatch = !demoCommand && canMergeChanges();
           const body = demoCommand
@@ -354,6 +368,9 @@ export class CloudStore {
         this.notify();
         return { state: this.snapshot.state, error: null };
       } catch (error) {
+        // Nothing was sent, so the saved data and this window still agree: report it only.
+        if (error instanceof RefusedChange)
+          return { state: null, error: error.message };
         this.failedWrite = true;
         this.error =
           error instanceof Error ? error.message : "Data se nepodařilo uložit.";

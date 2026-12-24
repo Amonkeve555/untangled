@@ -5,6 +5,10 @@ import { useDemoRepository } from "@/demo/repository";
 import { settingsSnapshotHash } from "@/domain/settings";
 export function ResetDemo() {
   const repository = useDemoRepository();
+  const ownCompany = repository.workspaceKind === "empty";
+  const connected = (repository.state.mailboxes ?? []).some(
+    (box) => box.connection === "connected",
+  );
   const [review, setReview] = useState<{
     expected: string;
     counts: number[];
@@ -51,14 +55,23 @@ export function ResetDemo() {
     <Card className="settings-reset">
       <div className="settings-card-heading">
         <div>
-          <div className="eyebrow">UKÁZKOVÁ DATA</div>
-          <h3>Začít znovu s čistou ukázkou</h3>
+          <div className="eyebrow">
+            {ownCompany ? "DATA FIRMY" : "UKÁZKOVÁ DATA"}
+          </div>
+          <h3>
+            {ownCompany
+              ? "Vymazat všechno a začít znovu"
+              : "Začít znovu s čistou ukázkou"}
+          </h3>
         </div>
-        <span className="settings-badge">Pouze demo</span>
+        <span className="settings-badge">
+          {ownCompany ? "Nejde vrátit" : "Pouze demo"}
+        </span>
       </div>
       <p className="settings-muted">
-        Obnovení vrátí fiktivní zprávy, zásoby a zakázky do výchozího stavu.
-        Před potvrzením uvidíte rozsah změny.
+        {ownCompany
+          ? "Smaže zprávy, kalkulace, zakázky, sklad, nákupy i rozvozy této firmy. Smazaná data nejde obnovit. Před potvrzením uvidíte rozsah."
+          : "Obnovení vrátí fiktivní zprávy, zásoby a zakázky do výchozího stavu. Před potvrzením uvidíte rozsah změny."}
       </p>
       <Button
         ref={opener}
@@ -70,9 +83,7 @@ export function ResetDemo() {
         }
         onClick={open}
       >
-        {repository.workspaceKind === "empty"
-          ? "Vymazat pracovní data"
-          : "Obnovit ukázková data"}
+        {ownCompany ? "Vymazat pracovní data" : "Obnovit ukázková data"}
       </Button>
       {!review && error && (
         <p className="settings-error" role="alert">
@@ -117,18 +128,15 @@ export function ResetDemo() {
         }}
       >
         <div>
-          <div className="eyebrow">POTVRZENÍ OBNOVY</div>
+          <div className="eyebrow">
+            {ownCompany ? "POTVRZENÍ SMAZÁNÍ" : "POTVRZENÍ OBNOVY"}
+          </div>
           <h2 id="reset-title">
-            {repository.workspaceKind === "empty"
-              ? "Vymazat data této firmy?"
-              : "Obnovit tuto ukázku?"}
+            {ownCompany ? "Vymazat data této firmy?" : "Obnovit tuto ukázku?"}
           </h2>
-          {repository.workspaceKind === "empty" && (
-            <p>Firma se vrátí do prázdného stavu bez ukázkových záznamů.</p>
-          )}
           <p id="reset-description">
-            {repository.workspaceKind === "empty" ? (
-              "Odstraníte pracovní data této firmy a obnovíte prázdný stav. Ukázkové záznamy se nepřidají."
+            {ownCompany ? (
+              "Smažete všechna pracovní data této firmy a zůstane prázdná. Zálohu nemáme, smazaná data nejde vrátit."
             ) : (
               <>
                 Odstraníte dosavadní úpravy fiktivních dat a obnovíte výchozí
@@ -151,9 +159,13 @@ export function ResetDemo() {
             )}
           </dl>
           <p className="settings-muted">
-            Obnoví se také poznámky, historie, evidence dokumentů, plán rozvozů
-            a konverzace asistenta. Přihlášení a nastavení připojení zůstanou
-            zachované.
+            {ownCompany
+              ? "Smaže se také sklad, dodavatelé, poznámky, plán rozvozů, vozidla, konverzace asistenta a připojení e-mailových schránek. E-maily ve vaší schránce zůstanou."
+              : `Obnoví se také poznámky, historie, evidence dokumentů, plán rozvozů a konverzace asistenta. ${
+                  connected
+                    ? "Připojené e-mailové schránky se odpojí. Přihlášení zůstane zachované."
+                    : "Přihlášení a nastavení připojení zůstanou zachované."
+                }`}
           </p>
           {repository.cloud && (
             <p className="settings-muted">
@@ -193,17 +205,29 @@ export function ResetDemo() {
                     return;
                   }
                   setReview(null);
-                  setNotice("Ukázková data byla obnovena.");
+                  setNotice(
+                    ownCompany
+                      ? "Data firmy jsou vymazaná."
+                      : "Ukázková data byla obnovena.",
+                  );
                 } catch {
                   setError(
-                    "Ukázková data se nepodařilo obnovit. Zkuste to znovu.",
+                    ownCompany
+                      ? "Data se nepodařilo vymazat. Zkuste to znovu."
+                      : "Ukázková data se nepodařilo obnovit. Zkuste to znovu.",
                   );
                 } finally {
                   setBusy(false);
                 }
               }}
             >
-              {busy ? "Obnovování…" : "Ano, obnovit data"}
+              {ownCompany
+                ? busy
+                  ? "Mažu data…"
+                  : "Ano, vymazat data"
+                : busy
+                  ? "Obnovování…"
+                  : "Ano, obnovit data"}
             </Button>
           </div>
         </div>

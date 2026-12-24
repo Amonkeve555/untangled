@@ -5,6 +5,7 @@ import { inventoryHref } from "@/domain/inventory";
 import type { CaseViewProps } from "./types";
 import { Button, Card } from "@/components/ui";
 import { lineProduct } from "@/demo/case-adapter";
+import { receiptNotice } from "@/domain/stock";
 export function CasePurchasing({
   state,
   quoteId,
@@ -18,6 +19,8 @@ export function CasePurchasing({
   setVerified,
   run,
   action,
+  ownCompany,
+  label,
 }: CaseViewProps) {
   return (
     <>
@@ -82,11 +85,13 @@ export function CasePurchasing({
                 {purchase.qty} / {purchase.supplier}
               </small>
               <small>
-                {purchase.received
-                  ? "Přijato (demo)"
-                  : purchase.approved
-                    ? "Schváleno (demo)"
-                    : "Čeká na schválení"}
+                {label(
+                  purchase.received
+                    ? "Přijato (demo)"
+                    : purchase.approved
+                      ? "Schváleno (demo)"
+                      : "Čeká na schválení",
+                )}
               </small>
             </div>
             {!purchase.received && (
@@ -102,14 +107,16 @@ export function CasePurchasing({
                       purchaseId: purchase.id!,
                     },
                     purchase.approved
-                      ? "Příjem potvrzen. Množství se přičetlo na sklad."
-                      : "Nákup schválen pouze v demo režimu.",
+                      ? receiptNotice(state, purchase)
+                      : ownCompany
+                        ? "Nákup schválen. Objednejte ho u dodavatele, aplikace nic neposílá."
+                        : "Nákup schválen pouze v demo režimu.",
                   )
                 }
               >
                 {purchase.approved
                   ? "Potvrdit příjem"
-                  : "Schválit nákup (demo)"}
+                  : label("Schválit nákup (demo)")}
               </Button>
             )}
           </div>
@@ -136,7 +143,7 @@ export function CasePurchasing({
               onClick={() =>
                 run(
                   { kind: "ready", quoteId, acknowledged: true },
-                  "Materiál ručně ověřen; zakázka je připravená (demo).",
+                  label("Materiál ručně ověřen; zakázka je připravená (demo)."),
                 )
               }
             >

@@ -237,8 +237,8 @@ export function Pipeline({
         </Card>
       )}
       <p className="pipeline-hint">
-        Samostatné ukázkové zakázky a nové e-mailové poptávky jsou vedeny
-        odděleně; párování probíhá pouze podle existující vazby na kalkulaci.
+        Samostatné zakázky a nové e-mailové poptávky jsou vedeny odděleně;
+        párování probíhá pouze podle existující vazby na kalkulaci.
       </p>
     </>
   );

@@ -25,7 +25,7 @@ export function Settings() {
         </div>
         <span className="settings-demo">
           {repository.workspaceKind === "empty"
-            ? "Vlastní firma · zatím fiktivní data"
+            ? "Vlastní firma"
             : "Fiktivní prostředí"}
         </span>
       </div>
@@ -43,7 +43,7 @@ export function Settings() {
           <p className="settings-muted">
             {repository.cloud
               ? repository.workspaceKind === "empty"
-                ? "Vlastní firma začala prázdná. Do ověření bezpečnosti pro skutečná data zadávejte jen fiktivní záznamy."
+                ? "Data vaší firmy vidí jen její členové. Kdo co smí, nastavíte ve Firma a tým."
                 : "Fiktivní obchodní data se ukládají do vašeho pracovního prostoru po přihlášení."
               : "Fiktivní data zůstávají v tomto prohlížeči. Pro přehled prototypu není potřeba připojovat žádné služby."}
           </p>
@@ -81,7 +81,7 @@ export function Settings() {
           <h3>Dodavatelé a materiály</h3>
           <p className="settings-muted">
             {repository.workspaceKind === "empty"
-              ? "Adresář dodavatelů a materiálů začíná prázdný."
+              ? "Dodavatelé vaší firmy, jejich sortiment a související nákupní návrhy."
               : "Dva fiktivní dodavatelé, jejich sortiment a související nákupní návrhy."}
           </p>
           <Link className="button" href="/settings/suppliers">
@@ -93,8 +93,7 @@ export function Settings() {
         <div>
           <h3>Integrace</h3>
           <p className="settings-muted">
-            Prohlédněte si aktuální stav a návaznosti. Žádné skutečné obchodní
-            služby teď nepřipojujeme.
+            Co už je připojené a co teprve přijde.
           </p>
         </div>
         <span className="settings-muted">{integrations.length} služeb</span>
@@ -105,7 +104,7 @@ export function Settings() {
             <div className="settings-card-heading">
               <span className="settings-category">{integration.category}</span>
               <span className="settings-badge">
-                {integration.id === "mail"
+                {integration.id === "mail" || integration.id === "mapy"
                   ? "Dostupné"
                   : integration.id !== "ai"
                     ? "Nepřipojeno"
@@ -114,7 +113,9 @@ export function Settings() {
                         ? "Stav není dostupný"
                         : "Ověřuji stav…"
                       : ai.status.enabled
-                        ? "Místní AI ukázka aktivní"
+                        ? ai.status.mode === "hosted"
+                          ? "Zapnuto"
+                          : "Místní AI ukázka aktivní"
                         : "Živé připojení vypnuté"}
               </span>
             </div>

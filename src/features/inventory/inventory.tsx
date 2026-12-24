@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card } from "@/components/ui";
-import { useDemoRepository } from "@/demo/repository";
+import { useCompanyLabel, useDemoRepository } from "@/demo/repository";
 import { inventoryHref, inventoryItems, quantity } from "@/domain/inventory";
 import { movementLabels } from "@/domain/stock";
 import { purchaseHref } from "@/domain/purchasing";
@@ -16,6 +16,7 @@ const filters = [
 ] as const;
 export function Inventory() {
   const repository = useDemoRepository();
+  const label = useCompanyLabel();
   const params = useSearchParams(),
     router = useRouter();
   const [query, setQuery] = useState("");
@@ -303,8 +304,8 @@ export function Inventory() {
             <div className="inventory-empty">
               <h4>Sklad je zatím prázdný</h4>
               <p>
-                Tato firma zatím nemá žádné skladové položky. Správa vlastního
-                ceníku a skladu přijde v dalším kroku.
+                Přidejte první zboží tlačítkem Přidat zboží. Pak ho najdete i v
+                kalkulacích a nákupech.
               </p>
             </div>
           )}
@@ -417,7 +418,9 @@ export function Inventory() {
                       }
                       onClick={prepare}
                     >
-                      {pending ? "Ukládání…" : "Připravit doplnění (demo)"}
+                      {pending
+                        ? "Ukládání…"
+                        : label("Připravit doplnění (demo)")}
                     </Button>
                   )}
                   <Link
@@ -543,7 +546,7 @@ export function Inventory() {
               </h3>
               <p className="inventory-muted">
                 {selectedId
-                  ? "Tato položka není v ukázkovém ceníku. Vyberte jinou položku ze seznamu."
+                  ? "Tato položka není ve skladu. Vyberte jinou položku ze seznamu."
                   : "Otevřete detail materiálu a podívejte se, které kalkulace ho potřebují a kde chybí."}
               </p>
               <Link className="button" href="/cases">

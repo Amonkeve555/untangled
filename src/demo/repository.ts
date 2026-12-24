@@ -53,6 +53,16 @@ export const useHydrated = () =>
     () => true,
     () => false,
   );
+/** True in a company its owner created, false in the sample one and before it loads. */
+export const useOwnCompany = () => {
+  const cloud = useCloudStore();
+  return useHydrated() && cloud?.snapshot?.workspaceKind === "empty";
+};
+/** Texts for the company at hand: "(demo)" marks belong only to the sample company. */
+export function useCompanyLabel() {
+  const own = useOwnCompany();
+  return (text: string) => (own ? text.replace(/ \(demo\)/g, "") : text);
+}
 export function useDemoRepository() {
   const cloud = useCloudStore();
   const raw = useSyncExternalStore(

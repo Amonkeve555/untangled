@@ -24,7 +24,9 @@ export function CaseCalculation({
   field,
   sourceLink,
   approveActions,
+  ownCompany,
 }: CaseViewProps) {
+  const goods = getProducts(state);
   const transport = transportProduct(state);
   const transportLine = transport
     ? quote.lines.find((line) => {
@@ -46,8 +48,9 @@ export function CaseCalculation({
           {sourceLink}
         </div>
         <p className="case-muted">
-          Fiktivní ceník. Ověřte materiál, množství, ceny a dopravu. Zásoba není
-          rezervovaná.
+          {ownCompany
+            ? "Zboží a ceny se berou z vašeho skladu. Ověřte množství, ceny a dopravu. Zásoba se rezervuje až potvrzením zakázky."
+            : "Fiktivní ceník. Ověřte materiál, množství, ceny a dopravu. Zásoba není rezervovaná."}
         </p>
         {locked && (
           <div className="case-lock">
@@ -122,7 +125,7 @@ export function CaseCalculation({
                           })
                         }
                       >
-                        {getProducts(state).map((item) => (
+                        {goods.map((item) => (
                           <option key={item.id} value={item.id}>
                             {item.name}
                           </option>
@@ -203,24 +206,26 @@ export function CaseCalculation({
             Kalkulace je prázdná. Přidejte alespoň jednu položku.
           </p>
         )}
-        {!locked && (
+        {!locked && goods.length > 0 && (
           <Button
             data-action="qadd"
             disabled={blocked}
             onClick={() =>
-              run({
-                kind: "add-line",
-                quoteId,
-                productId: "larch-decking",
-              })
+              run({ kind: "add-line", quoteId, productId: goods[0].id })
             }
           >
             + Přidat položku
           </Button>
         )}
+        {!locked && !goods.length && (
+          <p className="case-muted">
+            Ve skladu zatím nemáte žádné zboží.{" "}
+            <Link href="/inventory">Přidat první zboží ↗</Link>
+          </p>
+        )}
         <p className="case-muted case-rounding">
-          Ceny v Kč bez DPH. Řádky se zaokrouhlují na haléře; ukázkové DPH 21 %
-          se počítá z jejich součtu.
+          Ceny v Kč bez DPH. Řádky se zaokrouhlují na haléře;{" "}
+          {ownCompany ? "" : "ukázkové "}DPH 21 % se počítá z jejich součtu.
         </p>
         <div className="case-totals summary">
           {[

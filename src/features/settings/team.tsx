@@ -140,7 +140,7 @@ export function TeamSettings() {
         <div>
           <h2>Členové a pracovní prostory</h2>
           <p className="settings-muted">
-            Sdílejte fiktivní pracovní prostor s ověřenými účty. Pozvánku
+            Sdílejte firmu s kolegy, kteří tu mají ověřený účet. Pozvánku
             předáte sami; aplikace e-mail neposílá.
           </p>
         </div>
@@ -244,11 +244,11 @@ export function TeamSettings() {
             </form>
           </Card>
           <Card>
-            <h3>Nová firma bez ukázkových dat</h3>
+            <h3>Nová vlastní firma</h3>
             <p className="settings-muted">
-              Vedle demo firmy si založíte vlastní samostatný prostor. Začíná
-              bez e-mailů, zakázek, produktů a dodavatelů. Firmu po vytvoření
-              vyberete v přehledu výše; data se mezi firmami nepřesouvají.
+              Začíná prázdná, bez ukázkových e-mailů, zakázek, zboží a
+              dodavatelů. Po vytvoření ji vyberete v přehledu výše; data se mezi
+              firmami nepřesouvají.
             </p>
             <form
               onSubmit={async (event) => {
@@ -399,7 +399,7 @@ export function TeamSettings() {
               <Card>
                 <h3>Pozvat člena</h3>
                 <p className="settings-muted">
-                  Vlastník spravuje tým a obnovu ukázky. Pracovník upravuje
+                  Vlastník spravuje tým a data firmy. Pracovník upravuje
                   obchodní data. Čtenář si je může prohlížet. Pozvaný potřebuje
                   existující ověřený účet.
                 </p>

@@ -12,6 +12,8 @@ export function CaseOverview({
   next,
   go,
   field,
+  ownCompany,
+  label,
 }: CaseViewProps) {
   return (
     <>
@@ -49,7 +51,7 @@ export function CaseOverview({
             <li key={`${event.date}-${index}`}>
               <span className="history-dot" />
               <div>
-                <strong>{event.text}</strong>
+                <strong>{label(event.text)}</strong>
                 <small>{event.date}</small>
               </div>
             </li>
@@ -81,7 +83,10 @@ export function CaseOverview({
           }
         />
         <small className="case-muted">
-          Pouze pro tuto fiktivní zakázku. Nezobrazí se v nabídce pro zákazníka.
+          {ownCompany
+            ? "Jen pro vás a kolegy."
+            : "Pouze pro tuto fiktivní zakázku."}{" "}
+          Nezobrazí se v nabídce pro zákazníka.
         </small>
       </Card>
     </>

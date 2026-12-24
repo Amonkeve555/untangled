@@ -47,7 +47,7 @@ const pageCopy = {
   "mail-settings": [
     "NASTAVENÍ / INTEGRACE",
     "E-mailové schránky",
-    "Připojte existující schránku firmy. Pošta se jen čte.",
+    "Připojte existující schránku firmy a odpovídejte přímo z aplikace.",
   ],
   "ai-settings": [
     "NASTAVENÍ / INTEGRACE",
@@ -91,6 +91,12 @@ const pageCopy = {
   ],
 } as const;
 export type WorkspaceSection = keyof typeof pageCopy;
+/** The same sections in a company its owner created: no samples there. */
+const ownCompanyCopy: Partial<Record<WorkspaceSection, string>> = {
+  "ai-settings": "Asistent nad daty vaší firmy.",
+  settings: "Integrace, dodavatelé a data firmy přehledně.",
+  suppliers: "Adresář dodavatelů propojený s materiály a nákupem.",
+};
 const navigation = [
   ["Přehled", "/"],
   ["E-maily", inboxHref()],
@@ -113,6 +119,10 @@ export function AppShell({
   const cloud = useCloudStore();
   // Everything rendered from the loaded company waits for hydration, see useHydrated.
   const loaded = useHydrated() ? cloud?.snapshot : null;
+  const ownCompany = loaded?.workspaceKind === "empty";
+  const realMail = (loaded?.state.mailboxes ?? []).some(
+    (box) => box.connection === "connected",
+  );
   const companyName = cloud
     ? loaded?.workspaceName || "Pracovní prostor"
     : "Dřevo Smutný";
@@ -267,7 +277,7 @@ export function AppShell({
             )}
             <small>
               {cloud
-                ? loaded?.workspaceKind === "empty"
+                ? ownCompany
                   ? "Vlastní firma"
                   : "Demo firma"
                 : "Ukázková firma"}
@@ -294,7 +304,9 @@ export function AppShell({
             )}
           </div>
           <div className="top-actions">
-            <span className="demo">Demo prostředí</span>
+            {(!cloud || (loaded && !ownCompany)) && (
+              <span className="demo">Demo prostředí</span>
+            )}
             <Button
               primary
               onClick={onChatToggle}
@@ -312,7 +324,9 @@ export function AppShell({
             <h1 id={section === "case" ? "title" : undefined}>
               {pageCopy[section][1]}
             </h1>
-            <p>{pageCopy[section][2]}</p>
+            <p>
+              {(ownCompany && ownCompanyCopy[section]) || pageCopy[section][2]}
+            </p>
           </div>
           <Link
             className="button heading-action"
@@ -325,11 +339,15 @@ export function AppShell({
         {children}
         <footer>
           <span className="footer-dot" aria-hidden="true" />
-          {cloud
-            ? loaded?.workspaceKind === "empty"
-              ? "Zatím jen fiktivní obchodní data · Vlastní firma · E-maily a nákup jsou simulované."
-              : "Pouze fiktivní obchodní data · Ukládání v soukromé ukázkové firmě · E-maily a nákup jsou simulované."
-            : "Pouze ukázková data · Žádné skutečné e-maily, objednávky ani API požadavky nejsou odesílány."}
+          {!cloud
+            ? "Pouze ukázková data · Žádné skutečné e-maily, objednávky ani API požadavky nejsou odesílány."
+            : !loaded
+              ? "Načítání pracovního prostoru…"
+              : ownCompany
+                ? "Vlastní firma · E-mail odejde jen po vašem potvrzení · Dodavatelům nic neposíláme."
+                : realMail
+                  ? "Ukázková firma · E-mail z připojené schránky odejde jen po vašem potvrzení · Nákup je simulovaný."
+                  : "Pouze fiktivní obchodní data · Ukládání v soukromé ukázkové firmě · E-maily a nákup jsou simulované."}
         </footer>
       </main>
     </>

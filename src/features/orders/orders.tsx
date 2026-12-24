@@ -5,7 +5,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card } from "@/components/ui";
-import { useDemoRepository } from "@/demo/repository";
+import {
+  useCompanyLabel,
+  useDemoRepository,
+  useOwnCompany,
+} from "@/demo/repository";
 import {
   normalizeCaseState,
   orderHref,
@@ -90,6 +94,7 @@ export function Orders({ orderId }: { orderId?: string }) {
   return <OrderList state={state} />;
 }
 function OrderList({ state }: { state: DemoState }) {
+  const ownCompany = useOwnCompany();
   const repository = useDemoRepository(),
     router = useRouter();
   const [query, setQuery] = useState(""),
@@ -162,8 +167,8 @@ function OrderList({ state }: { state: DemoState }) {
         <Card className="order-create">
           <h3>Nová samostatná zakázka</h3>
           <p className="order-muted">
-            Fiktivní záznam bez kalkulace. Materiál a připravenost ověříte
-            ručně.
+            {ownCompany ? "Zakázka" : "Fiktivní záznam"} bez kalkulace. Materiál
+            a připravenost ověříte ručně.
           </p>
           <form
             onSubmit={async (event) => {
@@ -314,7 +319,7 @@ function OrderList({ state }: { state: DemoState }) {
         {!rows.length && (
           <div className="order-empty">
             <h4>Žádné odpovídající zakázky</h4>
-            <p>Upravte hledání nebo založte novou ukázkovou zakázku.</p>
+            <p>Upravte hledání nebo založte novou zakázku.</p>
             <Button
               onClick={() => {
                 setQuery("");
@@ -339,6 +344,8 @@ function DueCell({ order }: { order: DemoState["orders"][number] }) {
 }
 function OrderDetail({ id, state }: { id: string; state: DemoState }) {
   const repository = useDemoRepository();
+  const ownCompany = useOwnCompany(),
+    label = useCompanyLabel();
   const order = state.orders.find((order) => order.id === id);
   const [draft, setDraft] = useState<{
       fields: Fields;
@@ -392,7 +399,11 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
       }
       setDraft(null);
       setReadyReview(null);
-      setNotice("Změna uložena. Pouze fiktivní demo workflow.");
+      setNotice(
+        ownCompany
+          ? "Změna uložena."
+          : "Změna uložena. Pouze fiktivní demo workflow.",
+      );
     } catch {
       setError(
         "Uložení se nepodařilo potvrdit. Zkontrolujte připojení; rozepsané údaje zůstávají zde.",
@@ -556,7 +567,7 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
                       }
                       onClick={() => transition("order-ready")}
                     >
-                      Označit jako připravenou (demo)
+                      {label("Označit jako připravenou (demo)")}
                     </Button>
                   </>
                 )}
@@ -614,7 +625,7 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
                   disabled={blocked || !!draft}
                   onClick={() => delivery("delivery-dispatch")}
                 >
-                  Zahájit rozvoz (demo)
+                  {label("Zahájit rozvoz (demo)")}
                 </Button>
               )}
               {order.status === "V rozvozu" && (
@@ -623,7 +634,7 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
                   disabled={blocked || !!draft}
                   onClick={() => delivery("delivery-complete")}
                 >
-                  Potvrdit doručení (demo)
+                  {label("Potvrdit doručení (demo)")}
                 </Button>
               )}
               <Link href={deliveriesHref(id)}>Otevřít plán rozvozů ↗</Link>
@@ -638,7 +649,7 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
               <ol className="order-history">
                 {order.deliveryEvents.map((event, index) => (
                   <li key={index}>
-                    <p>{event.text}</p>
+                    <p>{label(event.text)}</p>
                     <small>{event.date}</small>
                   </li>
                 ))}
@@ -646,9 +657,11 @@ function OrderDetail({ id, state }: { id: string; state: DemoState }) {
             ) : (
               <p className="order-muted">Zatím bez zaznamenaných změn.</p>
             )}
-            <small className="order-muted">
-              Změny jsou evidované pouze pro tuto ukázku.
-            </small>
+            {!ownCompany && (
+              <small className="order-muted">
+                Změny jsou evidované pouze pro tuto ukázku.
+              </small>
+            )}
           </Card>
         </div>
       </div>

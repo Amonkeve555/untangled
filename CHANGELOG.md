@@ -1,0 +1,43 @@
+# Co je nového
+
+Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
+
+## 0.14.1 – 24. 12. 2026
+
+Vlastní firma projde celou cestu od poptávky po doručení. Dřív končila hned u kalkulace.
+
+### Opraveno
+
+- **Kalkulace ve vlastní firmě.** Tlačítko „Vytvořit kalkulaci“ u e-mailu končilo chybou, protože do kalkulace vkládalo dopravu z ukázkového ceníku. Kalkulace ze skutečného e-mailu teď začíná prázdná a přidáváte do ní zboží ze svého skladu.
+- **Odpověď v zakázce.** Na záložce Komunikace se skutečný e-mail opravdu odešle z vaší schránky, vždy až po potvrzení. Dřív se jen označil jako odeslaný. E-maily, které se tak označily omylem, se vrátí na Přehled mezi nevyřízené.
+- **Texty o ukázce.** Vlastní firma už nevidí „Demo prostředí“, „(demo)“ ani výzvu, ať zadává jen fiktivní data.
+- **Vymazání dat firmy.** „Vymazat pracovní data“ selhalo, jakmile měla firma nějaké zboží. Okno teď také jasně říká, že smazaná data nejde vrátit.
+- **Čísla zakázek.** Druhá zakázka vlastní firmy dostávala číslo Z-1042 místo Z-2.
+- **Nákup.** Stránka Nákup po příjmu zboží tvrdila, že se sklad nezměnil. Teď hlásí, co se opravdu stalo. Formulář nového nákupu nabízí vaše zboží, ne ukázkové prkno.
+- **Chybové hlášky.** Odmítnutá změna už nezamkne celou aplikaci do obnovení stránky.
+
+### Nové
+
+- Každé vydání má číslo a tento seznam změn.
+
+Databáze se nemění, dá se vrátit na 0.14.0.
+
+## 0.14.0 – 24. 12. 2026
+
+První číslované vydání. Starší práce je v historii Gitu.
+
+### Nové
+
+- **Přehled** ukazuje nejnaléhavější e-maily, další krok u každé zakázky a dnešní provoz.
+- **Varování u dnešní trasy**, když je v ní potřeba něco opravit.
+- **Stáří e-mailů a nabídek**: je vidět, jak dlouho kdo čeká.
+- **Termín dodání** u zakázky a sloupec Termín v seznamu zakázek.
+- **Asistent** vyjmenuje konkrétní dnešní úkoly.
+- **Automatické testy** na GitHubu zkontrolují každou změnu.
+
+### Opraveno
+
+- Stejný „Další krok“ na Přehledu i v detailu zakázky.
+- V Průběhu zakázek je jméno odesílatele místo celé adresy.
+- Název a iniciály firmy v menu sedí už při načítání stránky.
+- Po příjmu nákupu v zakázce se hlásí, že se množství přičetlo na sklad.

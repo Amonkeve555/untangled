@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Button, Card } from "@/components/ui";
-import { useDemoRepository } from "@/demo/repository";
+import { useDemoRepository, useOwnCompany } from "@/demo/repository";
 import {
   documentAccept,
   documentActivityLabels,
@@ -27,6 +27,7 @@ const time = (value: string) =>
  */
 export function CompanyDocuments({ orderId }: { orderId?: string }) {
   const repo = useDemoRepository();
+  const ownCompany = useOwnCompany();
   const compact = !!orderId;
   const [list, setList] = useState<DocumentList | null>(null),
     [cursor, setCursor] = useState<string | null>(null),
@@ -468,8 +469,8 @@ export function CompanyDocuments({ orderId }: { orderId?: string }) {
           <h2>Soukromé dokumenty</h2>
           <p className="settings-muted">
             Soubory vidí jen členové této firmy. Dokumenty „jen pro vlastníky“
-            ostatním role nezobrazí vůbec. Používejte zatím jen fiktivní
-            soubory.
+            ostatním role nezobrazí vůbec.
+            {ownCompany ? "" : " Používejte zatím jen fiktivní soubory."}
           </p>
         </div>
         <Link className="button" href="/settings">

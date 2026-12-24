@@ -68,7 +68,7 @@ export function answerDemoQuestion(
     tab = 0;
   if (includes("internet", "web", "online", "vyhledej"))
     a =
-      "V tomto prototypu nemám přístup k internetu. V produkční verzi bude možné připojit vyhledávání na webu a uvádět zdroje.";
+      "K internetu nemám přístup, odpovídám jen z dat v aplikaci. Zeptejte se na e-maily, zakázky, sklad, nákup nebo rozvozy.";
   else if (includes("sklad", "objednat", "zásob", "nákup", "dodavatel")) {
     a =
       "Nízké zásoby: " +
@@ -109,7 +109,7 @@ export function answerDemoQuestion(
     a = todayAnswer(state, today);
   } else
     a =
-      "Toto je ukázkový chat založený na pravidlech, nikoli živý jazykový model. Zkuste se zeptat na e-maily, zakázky, sklad, nákup nebo rozvozy.";
+      "Na tohle odpověď nemám. Odpovídám podle pevných pravidel, ne pomocí živé AI. Zkuste se zeptat na e-maily, zakázky, sklad, nákup nebo rozvozy.";
   return { q: question, a, tab };
 }
 

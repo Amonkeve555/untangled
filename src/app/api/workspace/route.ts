@@ -84,7 +84,7 @@ export async function PUT(request: Request) {
       size += next.value.byteLength;
       if (size > 512_000) {
         await reader.cancel();
-        return reply({ error: "Ukázková data jsou příliš velká." }, 413);
+        return reply({ error: "Data firmy jsou příliš velká." }, 413);
       }
       chunks.push(next.value);
     }

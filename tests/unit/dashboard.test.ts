@@ -126,7 +126,11 @@ test("attention mail is ordered by urgency, newer first, with samples in stored 
     mails: [
       ...createDemoState().mails,
       real("low", { priority: "low", read: true }),
-      real("answered", { priority: "high", sent: true }),
+      real("answered", {
+        priority: "high",
+        sent: true,
+        sentAt: "2026-12-21T09:00:00.000Z",
+      }),
       real("read-plain", { read: true }),
       real("normal", { priority: "normal", read: true }),
       real("unread-old", {

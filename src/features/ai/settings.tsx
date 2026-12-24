@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Card, Button } from "@/components/ui";
+import { useOwnCompany } from "@/demo/repository";
 import { useAiConnection } from "./client";
 export function AiSettings() {
   const ai = useAiConnection();
+  const ownCompany = useOwnCompany();
   const [answer, setAnswer] = useState("");
   const hosted = ai.status?.mode === "hosted";
   const [label, help] =
@@ -20,7 +22,7 @@ export function AiSettings() {
           ]
         : [
             "Živé připojení je vypnuté",
-            "Asistent zatím odpovídá pomocí ukázkových pravidel. Připojení aktivuje správce na serveru.",
+            "Asistent zatím odpovídá podle pevných pravidel. Živou AI zapíná správce na serveru.",
           ];
   return (
     <section className="ai-settings">
@@ -60,12 +62,11 @@ export function AiSettings() {
               AI navrhuje texty ke kontrole, nic neschvaluje ani neposílá.
             </li>
             <li>
-              Používejte pouze fiktivní údaje. Webové vyhledávání není
-              připojeno.
+              {ownCompany ? "" : "Používejte pouze fiktivní údaje. "}Webové
+              vyhledávání není připojeno.
             </li>
             <li>
-              Veřejné nasazení živé AI zůstává uzamčené do dokončení přihlášení
-              a zabezpečení firemních dat.
+              Živou AI nad daty firmy musí nejdřív zapnout správce na serveru.
             </li>
           </ul>
         )}

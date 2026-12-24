@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { Button } from "@/components/ui";
+import { useCompanyLabel } from "@/demo/repository";
 import {
   deliverySignature,
   type DeliveryCommand,
@@ -30,6 +31,7 @@ export function StopCard({
   extra?: React.ReactNode;
 }) {
   const { order } = row;
+  const label = useCompanyLabel();
   return (
     <article
       className={`delivery-stop ${selected ? "selected" : ""}`}
@@ -102,7 +104,7 @@ export function StopCard({
               })
             }
           >
-            Zahájit rozvoz (demo)
+            {label("Zahájit rozvoz (demo)")}
           </Button>
         )}
         {order.status === "V rozvozu" && (
@@ -117,7 +119,7 @@ export function StopCard({
               })
             }
           >
-            Potvrdit doručení (demo)
+            {label("Potvrdit doručení (demo)")}
           </Button>
         )}
       </div>
@@ -126,7 +128,7 @@ export function StopCard({
           <summary>Historie rozvozu</summary>
           {order.deliveryEvents.map((event, index) => (
             <p key={index}>
-              {event.text}
+              {label(event.text)}
               <small>{event.date}</small>
             </p>
           ))}

@@ -13,7 +13,11 @@ import { CaseDocuments } from "./documents";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card } from "@/components/ui";
-import { useDemoRepository } from "@/demo/repository";
+import {
+  useCompanyLabel,
+  useDemoRepository,
+  useOwnCompany,
+} from "@/demo/repository";
 import { caseHref, caseRecord, orderIsPlanned } from "@/demo/case-adapter";
 import {
   caseShortages,
@@ -81,9 +85,7 @@ export function CaseWorkspace({ quoteId }: { quoteId?: string }) {
       {!repository.state.quotes.length && (
         <Card>
           <h3>Zatím tu nejsou žádné kalkulace</h3>
-          <p>
-            Otevřete fiktivní poptávku ve schránce a vytvořte z ní kalkulaci.
-          </p>
+          <p>Otevřete poptávku v E-mailech a vytvořte z ní kalkulaci.</p>
         </Card>
       )}
       <p className="case-muted">
@@ -106,10 +108,29 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
   const [verified, setVerified] = useState(false);
   const [documentName, setDocumentName] = useState("");
   const versions = useRef<Record<string, number>>({});
+  const ownCompany = useOwnCompany(),
+    label = useCompanyLabel();
   const dirty = Object.keys(drafts).length > 0;
+  // Signed-in saves are server round trips, so free text is saved once the person pauses.
+  const waiting = useRef<
+    Record<
+      string,
+      { timer: ReturnType<typeof setTimeout>; settle(save: boolean): void }
+    >
+  >({});
+  const saveNow = () => {
+    for (const [key, item] of Object.entries(waiting.current)) {
+      clearTimeout(item.timer);
+      delete waiting.current[key];
+      item.settle(true);
+    }
+  };
+  // Leaving the page right after typing saves the text instead of dropping it.
+  useEffect(() => saveNow, []);
   useEffect(() => {
     if (!dirty) return;
     const leave = (event: BeforeUnloadEvent) => {
+      saveNow();
       event.preventDefault();
       event.returnValue = "";
     };
@@ -168,6 +189,26 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
         return;
       }
     }
+    if (
+      repository.cloud &&
+      ["reply", "notes", "place"].includes(command.kind)
+    ) {
+      const typing = waiting.current[key];
+      if (typing) {
+        clearTimeout(typing.timer);
+        typing.settle(false);
+      }
+      const paused = await new Promise<boolean>((settle) => {
+        waiting.current[key] = {
+          settle,
+          timer: setTimeout(() => {
+            delete waiting.current[key];
+            settle(true);
+          }, 600),
+        };
+      });
+      if (!paused) return;
+    }
     const ok = await run(command);
     if (ok && versions.current[key] === version)
       setDrafts((previous) => {
@@ -207,11 +248,15 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
           onClick={() =>
             action(
               "approve-quote",
-              "Nabídka schválena. Odeslání pouze simulováno.",
+              ownCompany
+                ? "Nabídka schválena. Zákazníkovi ji pošlete sami, aplikace ji zatím neposílá."
+                : "Nabídka schválena. Odeslání pouze simulováno.",
             )
           }
         >
-          Schválit a odeslat nabídku (demo)
+          {ownCompany
+            ? "Schválit nabídku"
+            : "Schválit a odeslat nabídku (demo)"}
         </Button>
       )}
       {quote.state === "Nabídka odeslána" && (
@@ -221,7 +266,7 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
             disabled={blocked}
             data-action="qconfirm"
             onClick={() =>
-              action("confirm", "Potvrzená zakázka vytvořena (demo).")
+              action("confirm", label("Potvrzená zakázka vytvořena (demo)."))
             }
           >
             Zákazník potvrdil – vytvořit zakázku
@@ -269,6 +314,12 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
     run,
     field,
     action,
+    report: (result) => {
+      setError(result.error ?? "");
+      setNotice(result.notice ?? "");
+    },
+    ownCompany,
+    label,
     sourceLink,
     approveActions,
   };
@@ -420,15 +471,17 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
               </div>
             </dl>
             <p className="case-muted">
-              Ukázkové DPH 21 %. Marže je rozdíl prodeje a nákladů vůči prodejní
-              ceně.
+              {ownCompany ? "DPH" : "Ukázkové DPH"} 21 %. Marže je rozdíl
+              prodeje a nákladů vůči prodejní ceně.
             </p>
           </Card>
           <Card>
             <div className="eyebrow">DALŠÍ KROK</div>
             <h3>{next.label}</h3>
             <p className="case-muted">
-              Všechny obchodní akce jsou simulované. Živá AI není zapnutá.
+              {ownCompany
+                ? "Zákazníkovi ani dodavateli se nic neposílá samo."
+                : "Všechny obchodní akce jsou simulované. Živá AI není zapnutá."}
             </p>
             <Button onClick={() => go(next.section)}>Zobrazit detail ↗</Button>
           </Card>

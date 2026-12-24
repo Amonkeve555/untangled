@@ -59,6 +59,19 @@ const stockOf = (state: DemoState, productId: string) => {
     : null;
 };
 
+/** What confirming a receipt does to the stock, said the same way on every screen. */
+export function receiptNotice(
+  state: DemoState,
+  purchase: DemoState["purchases"][number] | undefined,
+) {
+  const target = purchase?.productId
+    ? stockOf(state, purchase.productId)
+    : null;
+  return target && purchase?.quantity && target.product.unit === purchase.unit
+    ? "Příjem potvrzen. Množství se přičetlo na sklad."
+    : "Příjem potvrzen. Zásoba se nezměnila, protože položka není vedená ve skladu.";
+}
+
 /**
  * Derives ledger entries from the difference between two states and applies
  * receipts/issues to the balances. Called once per command, after the domain

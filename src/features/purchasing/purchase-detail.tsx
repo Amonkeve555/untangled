@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button, Card } from "@/components/ui";
+import { useCompanyLabel } from "@/demo/repository";
 import {
   purchaseHref,
   purchaseSignature,
@@ -27,6 +28,7 @@ export function PurchaseDetail({
   onRun(command: PurchaseCommand): Promise<boolean>;
 }) {
   const { purchase } = row;
+  const label = useCompanyLabel();
   return (
     <Card className="purchase-detail" aria-label="Detail nákupu">
       <div className="eyebrow">DETAIL NÁVRHU</div>
@@ -34,7 +36,7 @@ export function PurchaseDetail({
         {purchase.name}
       </h3>
       <span className={`purchase-badge ${row.status}`}>
-        {statusLabel[row.status]}
+        {label(statusLabel[row.status])}
       </span>
       <dl className="purchase-values">
         <div>
@@ -115,9 +117,11 @@ export function PurchaseDetail({
               })
             }
           >
-            {row.status === "proposed"
-              ? "Schválit nákup (demo)"
-              : "Potvrdit příjem (demo)"}
+            {label(
+              row.status === "proposed"
+                ? "Schválit nákup (demo)"
+                : "Potvrdit příjem (demo)",
+            )}
           </Button>
         </div>
       )}

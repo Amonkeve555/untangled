@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Button, Card } from "@/components/ui";
-import { useDemoRepository } from "@/demo/repository";
+import { useDemoRepository, useOwnCompany } from "@/demo/repository";
 import { normalizeCaseState } from "@/demo/case-adapter";
 import {
   deliveryRows,
@@ -23,6 +23,7 @@ import {
   unscheduledOrderIds,
 } from "@/domain/delivery-runs";
 export function Deliveries() {
+  const ownCompany = useOwnCompany();
   const repository = useDemoRepository(),
     params = useSearchParams();
   const [query, setQuery] = useState(""),
@@ -161,7 +162,9 @@ export function Deliveries() {
           <h2>Rozvozy v jasném pořadí</h2>
           <p>Připravené zakázky, ruční plán a doručení na jednom místě.</p>
         </div>
-        <span className="delivery-demo">Fiktivní rozvozy · ruční plán</span>
+        <span className="delivery-demo">
+          {ownCompany ? "Plán řídíte vy" : "Fiktivní rozvozy · ruční plán"}
+        </span>
       </div>
       <div className="delivery-metrics">
         {[

@@ -91,7 +91,7 @@ export function SendReply({
         })}
       </span>
     );
-  if (uncertain && !mail.sent)
+  if (uncertain)
     return (
       <div className="mail-send-uncertain">
         <p>
