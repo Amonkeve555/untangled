@@ -28,7 +28,7 @@ The original first quotation remains 21,120 Kč net, 14,584 Kč cost, 4,435.20 K
 - Receipt remains a flag and does **not** increase inventory. No reservation, stock consumption or real purchase order is implemented.
 - Manual material readiness requires explicit confirmation and completed linked receipts. Dispatch additionally requires a planned stop and delivery address. These correct permissive prototype transitions.
 - Editing a reply invalidates its simulated approval. All sends, acceptance and purchases are clearly labeled demonstrations; no external request is made.
-- HTML quotation download escapes content and omits internal costs, margin and notes. Document entries are filenames only, not uploads or private storage.
+- The quotation download is a PDF without internal costs, margin and notes (docs/OFFERS.md). Document entries are filenames only, not uploads or private storage.
 
 Global inventory, general purchase list, standalone-order management, route overview and general settings remain in the prototype bridge. Mapy.com is not connected. Only case-level steps moved in this slice.
 

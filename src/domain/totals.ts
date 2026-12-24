@@ -4,6 +4,17 @@ import type { DemoQuote } from "@/demo/schema";
 const ExactDecimal = Decimal.clone({ precision: 40 });
 const money = (value: Decimal.Value) =>
   new ExactDecimal(value).toDecimalPlaces(2, Decimal.ROUND_HALF_UP);
+/** Amount in crowns for the screen: whole crowns as they are, otherwise both haléře digits. */
+export function formatMoney(value: Decimal.Value) {
+  const [whole, fraction] = new Decimal(value)
+    .toFixed(2, Decimal.ROUND_HALF_UP)
+    .split(".");
+  return (
+    whole.replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0") +
+    (Number(fraction) ? "," + fraction : "") +
+    " Kč"
+  );
+}
 /** Policy: round each line to CZK cents, then calculate document VAT on the line sum. */
 export function caseTotals(quote: Pick<DemoQuote, "lines">) {
   const net = quote.lines.reduce(

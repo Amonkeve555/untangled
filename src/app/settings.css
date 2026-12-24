@@ -55,6 +55,11 @@
   margin: 18px 0 12px;
   font-size: 15px;
 }
+.settings-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .settings-muted {
   color: var(--muted);
   font-size: 12px;
@@ -842,6 +847,9 @@
 /* Company details printed on offers. */
 .company-form fieldset {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.company-form label {
+  margin: 0;
 }
 .company-form .company-note {
   grid-column: 1/-1;

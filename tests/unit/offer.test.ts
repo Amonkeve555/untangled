@@ -15,7 +15,11 @@ import {
   saveCompanyProfile,
   type CompanyForm,
 } from "../../src/domain/company";
-import { attentionMails, caseSteps } from "../../src/domain/dashboard";
+import {
+  attentionMails,
+  caseSteps,
+  dashboardSummary,
+} from "../../src/domain/dashboard";
 import { ensureDemoQuote } from "../../src/domain/inbox";
 import { isAnswered } from "../../src/domain/mail-flags";
 import {
@@ -191,7 +195,7 @@ test("an offer is a draft until approved, then its prices and dates are fixed", 
     [content.net, content.vat, content.gross],
     ["20280.00", "4258.80", "24538.80"],
   );
-  assert.match(offerMessage(content), /24\s538,8 Kč včetně DPH/);
+  assert.match(offerMessage(content), /24\s538,80 Kč včetně DPH/);
   assert.match(offerMessage(content), /do 23\.\s1\.\s2027/);
   // Samples can never pass for a real offer.
   const demo = applyCaseCommand(
@@ -330,6 +334,8 @@ test("an offer handed over another way is noted without claiming an e-mail", () 
   assert.match(state.quotes[0].events!.at(-1)!.text, /mimo aplikaci/);
   assert.equal(isAnswered(state.mails[0]), false);
   assert.deepEqual(sentOffers(state, state.mails), []);
+  assert.deepEqual(attentionMails(state), [], "nobody waits for an answer");
+  assert.equal(dashboardSummary(state).pending, 0);
   assert.throws(
     () => run(company(), { kind: "offer-sent", version: 1 }),
     /změnila/,

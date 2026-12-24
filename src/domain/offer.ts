@@ -2,7 +2,7 @@ import Decimal from "decimal.js";
 import { caseRecord, lineProduct } from "@/demo/case-adapter";
 import type { DemoQuote, DemoState } from "@/demo/schema";
 import { stateChecksum } from "@/demo/state-changes";
-import { caseTotals } from "./totals";
+import { caseTotals, formatMoney } from "./totals";
 import { companyProfile, type CompanyProfile } from "./company";
 import { pragueDate, shiftDate } from "./dates";
 import {
@@ -159,11 +159,10 @@ export const offerDay = (date: string) =>
 
 /** Suggested text of the e-mail; the person edits it before sending. */
 export function offerMessage(content: OfferContent) {
-  const total = `${Number(content.gross).toLocaleString("cs-CZ", { maximumFractionDigits: 2 })} Kč`;
   return [
     "Dobrý den,",
     "",
-    `v příloze posíláme ${content.version > 1 ? "upravenou " : ""}cenovou nabídku ${content.number}. Celková cena je ${total} včetně DPH a nabídka platí do ${offerDay(content.validUntil)}.`,
+    `v příloze posíláme ${content.version > 1 ? "upravenou " : ""}cenovou nabídku ${content.number}. Celková cena je ${formatMoney(content.gross)} včetně DPH a nabídka platí do ${offerDay(content.validUntil)}.`,
     "",
     "Pokud vám vyhovuje, stačí odpovědět na tento e-mail.",
     "",

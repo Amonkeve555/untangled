@@ -1,0 +1,48 @@
+# Offers for customers
+
+A calculation made from a real e-mail (`imap-…`) can leave the application as an offer: a PDF with the company's own details, sent from its connected mailbox after a person reviewed it. A calculation made from a sample message keeps the simulated approval and prints a document marked **UKÁZKA**.
+
+## Path
+
+1. **Nastavení → Údaje firmy** (`/settings/company`): name, address, IČO, DIČ, contacts, validity in days and a text under the prices. IČO is checked with its control digit. “Vzorová nabídka v PDF” shows the result with made-up lines.
+2. **Schválit nabídku** locks the prices of the version (`approvedRevisions`, unchanged). Nothing is sent.
+3. **Odeslat zákazníkovi…** opens the review: sender, recipient, subject, the attached PDF and an editable text. Any change of the text cancels the confirmation.
+4. Or **Předal(a) jsem ji jinak** when the offer was handed over by other means. It records the fact and never claims an e-mail.
+5. **Zákazník potvrdil – vytvořit zakázku** works with or without a recorded send.
+
+A new revision is a new offer: it has to be approved and sent again. `offerStatus` returns “Nabídka schválena” until the current version left. The next step is “Odeslat nabídku”, and the days without an answer count from the real send, not from the approval.
+
+## Records
+
+Everything is optional and stored in the existing `extras` columns or the residual workspace JSON, so no migration is needed and version 0.14 loads and saves it unchanged.
+
+| Field                  | Content                                                                                                       |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `state.companyProfile` | details printed on offers                                                                                     |
+| `quote.offers[]`       | per version: time, `via` (`mail`/`manual`), recipient, text, file name, validity and the company details used |
+
+A sent version keeps the company details it left with, so downloading it later gives the same document. The customer's name can be corrected until the first approval; after that the database keeps it immutable for the whole quotation.
+
+An e-mailed offer also answers the inquiry (`markReplySent`) unless someone replied before. Later offers are separate entries in the conversation (`sentOffers`).
+
+## Document
+
+- `src/domain/offer.ts` builds `OfferContent`, the complete printed content. Purchase prices, margin and internal notes never enter it.
+- `src/domain/offer-pdf.ts` lays it out, `src/domain/pdf-writer.ts` is a small PDF writer without dependencies. The same content always gives the same bytes. The browser and the server run the same code; the browser loads it only when someone needs a document.
+- `src/domain/pdf-fonts.json` holds Manrope Regular and Bold (Copyright The Manrope Project Authors, SIL Open Font License 1.1; the licence lines stay in the font's name table). `scripts/build-pdf-fonts.py` rebuilds it. Characters the font lacks print as “?”, emoji are left out.
+- VAT is 21 % only, like the calculation. Companies outside VAT, reduced rates and a logo are future work.
+
+## Sending rules
+
+`mail-offer` on `POST /api/mail` (`src/server/mail/offer.ts`), owners and operators only:
+
+- The server takes the approved version from the current workspace, builds the document itself and refuses the request when the recipient, the subject or the SHA-256 of the content differs from the reviewed one.
+- The send is reserved in the ledger first (docs/MAIL_CONNECTIONS.md) under `notice-` + SHA-256 of quotation, version and approval time. One version leaves at most once, also when saving the result fails or the request is repeated.
+- A certain refusal allows another attempt. An uncertain result blocks it until the owner looks into the Sent folder and records what happened (`mail-offer-resolve`).
+- The shared limit of 100 e-mails per company and day applies.
+
+The ledger accepts these keys since migration `20261223084142_delivery_notice_send.sql`; without it the send is refused before anything leaves.
+
+## Checks
+
+`tests/unit/offer.test.ts` covers the content, the document and the server rules with a fake mail server; `tests/cloud/own-company.spec.ts` walks the screens. No test sends a real message.

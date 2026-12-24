@@ -47,37 +47,39 @@ export function Settings() {
                 : "Fiktivní obchodní data se ukládají do vašeho pracovního prostoru po přihlášení."
               : "Fiktivní data zůstávají v tomto prohlížeči. Pro přehled prototypu není potřeba připojovat žádné služby."}
           </p>
-          <Link className="button" href="/settings/company">
-            Údaje firmy ↗
-          </Link>
-          <Link className="button" href="/welcome">
-            Úvodní stránka a účet ↗
-          </Link>
-          {repository.cloud && (
-            <Link className="button" href="/settings/actions">
-              Schvalování a fronta ↗
+          <div className="settings-links">
+            <Link className="button" href="/settings/company">
+              Údaje firmy ↗
             </Link>
-          )}
-          {repository.cloud && (
-            <Link className="button" href="/settings/documents">
-              Dokumenty firmy ↗
+            <Link className="button" href="/welcome">
+              Úvodní stránka a účet ↗
             </Link>
-          )}
-          {repository.cloud && repository.role === "owner" && (
-            <Link className="button" href="/settings/access">
-              Přístupy a uchovávání dat ↗
-            </Link>
-          )}
-          {repository.cloud && (
-            <Link className="button" href="/settings/team">
-              Firma a tým ↗
-            </Link>
-          )}
-          {repository.cloud && (
-            <Link className="button" href="/settings/history">
-              Historie změn ↗
-            </Link>
-          )}
+            {repository.cloud && (
+              <Link className="button" href="/settings/actions">
+                Schvalování a fronta ↗
+              </Link>
+            )}
+            {repository.cloud && (
+              <Link className="button" href="/settings/documents">
+                Dokumenty firmy ↗
+              </Link>
+            )}
+            {repository.cloud && repository.role === "owner" && (
+              <Link className="button" href="/settings/access">
+                Přístupy a uchovávání dat ↗
+              </Link>
+            )}
+            {repository.cloud && (
+              <Link className="button" href="/settings/team">
+                Firma a tým ↗
+              </Link>
+            )}
+            {repository.cloud && (
+              <Link className="button" href="/settings/history">
+                Historie změn ↗
+              </Link>
+            )}
+          </div>
         </Card>
         <Card>
           <div className="eyebrow">FIREMNÍ ZNALOSTI</div>

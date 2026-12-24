@@ -66,6 +66,8 @@ test("quote baseline and fractional line rounding use exact decimal sums and one
     formatMoney("900719925474099.19"),
     "900\u00a0719\u00a0925\u00a0474\u00a0099,19 Kč",
   );
+  assert.equal(formatMoney("24538.8"), "24\u00a0538,80 Kč");
+  assert.equal(formatMoney("24538"), "24\u00a0538 Kč");
 });
 test("repeated product shortages allocate stock sequentially without losing fractional quantities", () => {
   const state = seed(),

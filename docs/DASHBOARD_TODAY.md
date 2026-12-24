@@ -16,7 +16,7 @@ Both lists show `DASHBOARD_LIST_LIMIT` (5) rows and link to the inbox or the pip
 
 ## Ordering rules
 
-E-mail (`needsAttention` decides membership, unchanged): high priority → inquiry waiting at least `INQUIRY_WAITING_DAYS` (2) days, oldest first → unread → normal priority → everything else → low priority. Newer `receivedAt` wins other ties; the stored order breaks the rest, so fictional samples keep their order. Rows show how many Prague calendar days a message has waited.
+E-mail (`needsAttention` decides membership; an inquiry whose offer was handed over another way is done too): high priority → inquiry waiting at least `INQUIRY_WAITING_DAYS` (2) days, oldest first → unread → normal priority → everything else → low priority. Newer `receivedAt` wins other ties; the stored order breaks the rest, so fictional samples keep their order. Rows show how many Prague calendar days a message has waited.
 
 Case steps come from `nextStep` in `src/domain/next-step.ts`, the only place that decides what happens next. The dashboard and both order details use it; do not add another copy. Cases with a passed deadline or one within `DUE_SOON_DAYS` (2) come first, then actions, then waiting:
 
@@ -25,7 +25,7 @@ Case steps come from `nextStep` in `src/domain/next-step.ts`, the only place tha
 3. Rozvoz až po termínu (route dated after the deadline)
 4. Zařadit do trasy (planned, no dated route)
 5. Zajistit materiál (waiting for stock)
-6. Připomenout nabídku (sent at least `QUOTE_REMINDER_DAYS`, 5, days ago)
+6. Odeslat nabídku (approved, the customer does not have it yet), Připomenout nabídku (sent at least `QUOTE_REMINDER_DAYS`, 5, days ago)
 7. Dokončit kalkulaci (draft quote)
 8. Připravit zakázku (accepted standalone order)
 9. Na cestě k zákazníkovi, Rozvoz dnes, Rozvoz _date_, Čeká na potvrzení zákazníka (nothing to do right now)
