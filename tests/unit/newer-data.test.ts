@@ -110,6 +110,20 @@ test("work priced per hour and other VAT rates of the next version load and coun
     ["720.00", "6720.00"],
   );
   assert.deepEqual(caseShortages(loaded, quote), ["0"], "work has no stock");
+  // A company that sells only work has an empty stock and still loads.
+  const workOnly = demoSchema.parse({
+    ...stored,
+    products: [labour],
+    stock: [],
+    orders: [],
+    route: [],
+    routeOrderIds: [],
+  });
+  assert.deepEqual(fromSupplyRecords(toSupplyRecords(workOnly)).products, [
+    labour,
+  ]);
+  assert.throws(() => demoSchema.parse({ ...workOnly, products: [] }));
+  assert.throws(() => demoSchema.parse({ ...workOnly, products: undefined }));
   assert.equal(offerContent(loaded, "N-1001", "").vat, "720.00");
   assert.ok(
     pdfPages(offerPdf(offerContent(loaded, "N-1001", "")))

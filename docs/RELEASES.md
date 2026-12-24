@@ -30,7 +30,7 @@ Neither touches the data, so the previous version must be able to read whatever 
 ## Data rules while there are no backups
 
 - New information is stored only as optional fields of quotes, orders, messages or the workspace itself. These records keep fields they do not know, so an older version loads them and saves them back unchanged. `tests/unit/newer-data.test.ts` guards that.
-- A value the previous version would refuse (another VAT rate, a new unit) needs two releases: the first one only reads it, the second one starts writing it. 0.22.0 reads the VAT rates and units that work in the price list and reduced VAT need.
+- A value the previous version would refuse (another VAT rate, a new unit) needs two releases: the first one only reads it, the second one starts writing it. 0.22.0 reads the VAT rates and units that work in the price list and reduced VAT need, 0.22.1 a price list without any goods.
 - Never rename, remove or reinterpret an existing field in the same release that starts writing the new one.
 - Products, suppliers, stock movements, vehicles and routes are strict: an older version drops or refuses unknown fields there. Extending them needs a plan of its own.
 - A database migration is a separate release: additive only, installed before the application, and only after a backup exists or the owner accepts the risk again (docs/SECURITY_SIGNOFF.md).

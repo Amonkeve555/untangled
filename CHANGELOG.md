@@ -2,6 +2,17 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.22.1 – 24. 12. 2026
+
+Oprava textu a příprava na příští vydání.
+
+### Opravy
+
+- **Nové zboží ve Skladu.** Formulář tvrdil, že nová položka nejde vložit do kalkulace nabídky. Vložit jde, text už to říká.
+- **Firma, která prodává jen práci.** Aplikace umí načíst ceník bez jediného zboží. Zapisovat ho začne až příští vydání s prací v ceníku.
+
+Databáze se nemění, dá se vrátit na 0.22.0.
+
 ## 0.22.0 – 24. 12. 2026
 
 Nabídka může mít vaše logo a slevu.
