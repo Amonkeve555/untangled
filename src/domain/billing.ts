@@ -59,15 +59,19 @@ export function invoiceLabel(order: Order) {
   return invoiceState(order) === "due" ? "K fakturaci" : "Zatím ne";
 }
 
-/** Delivered orders without an invoice and their value; orders without a price are counted apart. */
+/** Sum of values without VAT; records without a price are counted apart. */
+export const sumValues = (values: (string | null)[]) => ({
+  count: values.length,
+  net: values
+    .reduce((sum, value) => sum.plus(value ?? 0), new Decimal(0))
+    .toString(),
+  unpriced: values.filter((value) => value === null).length,
+});
+/** Delivered orders without an invoice and their value. */
 export function ordersToInvoice(state: DemoState) {
   const orders = state.orders.filter((order) => invoiceState(order) === "due");
-  const values = orders.map((order) => orderNet(state, order));
   return {
     orders,
-    net: values
-      .reduce((sum, value) => sum.plus(value ?? 0), new Decimal(0))
-      .toString(),
-    unpriced: values.filter((value) => value === null).length,
+    ...sumValues(orders.map((order) => orderNet(state, order))),
   };
 }

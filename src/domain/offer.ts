@@ -12,7 +12,7 @@ import {
   senderParts,
 } from "./mail-flags";
 import { markReplySent, replyEnvelope } from "./mail-sync";
-import { normalizeSubject } from "./mail-thread";
+import { plainSubject } from "./mail-thread";
 
 /**
  * Offers for customers. A calculation made from a real e-mail is really sent; one made
@@ -70,12 +70,6 @@ export interface OfferContent {
   gross: string;
   note: string;
 }
-
-/** Subject without "Re:" and "Fwd:", with its original letters. */
-const plainSubject = (subject: string) => {
-  const kept = normalizeSubject(subject).length;
-  return subject.replace(/\s+/g, " ").trim().slice(-kept) || subject;
-};
 
 export function offerContent(
   source: DemoState,

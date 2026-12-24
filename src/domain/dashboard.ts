@@ -2,11 +2,14 @@ import {
   isInquiry,
   isRealMail,
   isUnread,
+  mailPriorities,
   mailPriority,
-  needsAttention,
   senderParts,
   type MailPriority,
 } from "./mail-flags";
+import { waitingConversations } from "./conversations";
+import { plainSubject, receivedTime } from "./mail-thread";
+import { offerStatus } from "./offer";
 import Decimal from "decimal.js";
 import { formatMoney, quoteNet } from "./totals";
 export { formatMoney, quoteNet };
@@ -32,7 +35,7 @@ import {
   type DueInfo,
 } from "./next-step";
 import type { DemoState } from "@/demo/schema";
-import { invoiceState, orderNet } from "./billing";
+import { invoiceState, orderNet, ordersToInvoice, sumValues } from "./billing";
 export const stages = [
   ["Poptávky", "#ff692e"],
   ["Kalkulace", "#be6836"],
@@ -139,21 +142,10 @@ function normalizedRows(state: DemoState): PipelineRow[] {
   });
   return rows;
 }
-/** Unhandled messages; an offer handed over another way answers its inquiry too. */
-function waitingMails(state: DemoState) {
-  const offered = new Set(
-    state.quotes.flatMap((quote) =>
-      quote.offers?.length ? [quote.mailId] : [],
-    ),
-  );
-  return state.mails.filter(
-    (mail) => needsAttention(mail) && !offered.has(mail.id),
-  );
-}
 export function dashboardSummary(state: DemoState) {
   const rows = pipelineRows(state);
   return {
-    pending: waitingMails(state).length,
+    pending: waitingConversations(state).length,
     active: rows.filter((row) => row.stage < 6).length,
     lowStock: state.stock.filter((product) => product.qty < product.min).length,
     stops: (state.routeOrderIds ?? state.route).length,
@@ -180,19 +172,26 @@ export function filterPipeline(
 export const DASHBOARD_LIST_LIMIT = 5;
 
 type Mail = DemoState["mails"][number];
+/** A conversation waiting for someone. */
 export interface AttentionMail {
+  /** Its newest unanswered message; the inbox shows the rest around it. */
   id: string;
   subject: string;
   sender: string;
   initials: string;
   provider: string;
+  /** Messages in the conversation since the last answer. */
+  count: number;
+  /** The strongest priority given to any of them. */
   priority: MailPriority | null;
   unread: boolean;
   /** Marked as an inquiry by a person; fictional samples carry no mark. */
   inquiry: boolean;
   /** A fictional sample, which the demo treats as an inquiry. */
   sample: boolean;
-  /** Calendar days since the message arrived; null for samples without a date. */
+  /** Calculation made from the conversation. */
+  quoteId: string | null;
+  /** Calendar days since the oldest unanswered message; null for samples without a date. */
   days: number | null;
   href: string;
 }
@@ -206,22 +205,13 @@ const mailAge = (mail: Mail, today: string) =>
  * Lower is more urgent: high priority, an inquiry waiting for days, unread,
  * normal priority, the rest, low priority.
  */
-function mailUrgency(mail: Mail, today: string) {
-  const priority = mailPriority(mail);
+function mailUrgency({ priority, unread, inquiry, days }: AttentionMail) {
   if (priority === "high") return 0;
-  if (priority === "low") return isUnread(mail) ? 2 : 5;
-  if (
-    markedInquiry(mail) &&
-    (mailAge(mail, today) ?? 0) >= INQUIRY_WAITING_DAYS
-  )
-    return 1;
-  if (isUnread(mail)) return 2;
+  if (priority === "low") return unread ? 2 : 5;
+  if (inquiry && (days ?? 0) >= INQUIRY_WAITING_DAYS) return 1;
+  if (unread) return 2;
   return priority === "normal" ? 3 : 4;
 }
-const receivedTime = (mail: Mail) => {
-  const value = (mail as { receivedAt?: unknown }).receivedAt;
-  return typeof value === "string" ? Date.parse(value) || 0 : 0;
-};
 const initials = (name: string) =>
   name
     .split(/\s+/)
@@ -231,39 +221,47 @@ const initials = (name: string) =>
     .join("")
     .toLocaleUpperCase("cs");
 /**
- * Messages waiting for someone, most urgent first. Newer mail wins a tie
- * (among waiting inquiries the oldest does) and the stored order breaks the
- * rest, so fictional samples keep their order.
+ * Conversations waiting for someone, one row each, most urgent first. The one with the
+ * newest message wins a tie (among waiting inquiries the one waiting longest does) and
+ * the stored order breaks the rest, so fictional samples keep their order.
  */
 export function attentionMails(
   state: DemoState,
   today = pragueDate(),
 ): AttentionMail[] {
-  return waitingMails(state)
-    .map((mail, index) => ({ mail, index, rank: mailUrgency(mail, today) }))
-    .sort(
-      (a, b) =>
-        a.rank - b.rank ||
-        (receivedTime(b.mail) - receivedTime(a.mail)) *
-          (a.rank === 1 ? -1 : 1) ||
-        a.index - b.index,
-    )
-    .map(({ mail }) => {
-      const sender = senderParts(mail.from).name;
-      return {
-        id: mail.id,
-        subject: mail.subject,
+  return waitingConversations(state)
+    .map(({ mails, messages, quoteId, index }) => {
+      const newest = mails.at(-1)!;
+      const sender = senderParts(newest.from).name;
+      const row: AttentionMail = {
+        id: newest.id,
+        subject: plainSubject(newest.subject),
         sender,
         initials: initials(sender),
-        provider: mail.provider,
-        priority: mailPriority(mail),
-        unread: isUnread(mail),
-        inquiry: markedInquiry(mail),
-        sample: !isRealMail(mail),
-        days: mailAge(mail, today),
-        href: inboxHref(mail.id),
+        provider: newest.provider,
+        count: messages,
+        priority:
+          mailPriorities.find((priority) =>
+            mails.some((mail) => mailPriority(mail) === priority),
+          ) ?? null,
+        unread: mails.some(isUnread),
+        inquiry: mails.some(markedInquiry),
+        sample: !isRealMail(newest),
+        quoteId,
+        days: mailAge(mails[0], today),
+        href: inboxHref(newest.id),
       };
-    });
+      const rank = mailUrgency(row);
+      return {
+        row,
+        rank,
+        // Among waiting inquiries the longest wait leads, elsewhere the latest news.
+        order: rank === 1 ? receivedTime(mails[0]) : -receivedTime(newest),
+        index,
+      };
+    })
+    .sort((a, b) => a.rank - b.rank || a.order - b.order || a.index - b.index)
+    .map(({ row }) => row);
 }
 
 export interface CaseStep {
@@ -331,14 +329,34 @@ export function caseSteps(source: DemoState, today = pragueDate()): CaseStep[] {
       quoteDays,
     }));
 }
-/** Net value of undelivered priced cases; unpriced records stay out, as in the pipeline. */
-export function openCaseValue(steps: CaseStep[]) {
-  const priced = steps.filter((step) => step.net !== null && step.stage < 6);
-  return priced.length
-    ? priced
-        .reduce((net, step) => net.plus(step.net!), new Decimal(0))
-        .toString()
-    : null;
+/** Money and deadlines on top of the dashboard; every figure links to the list behind it. */
+export function dashboardFigures(source: DemoState, today = pragueDate()) {
+  const state = normalizeCaseState(source);
+  const open = state.orders.filter((order) => order.status !== "Dokončeno");
+  // Offers the customer has and did not confirm yet; approved ones nobody sent stay out.
+  const offers = state.quotes.filter(
+    (quote) => offerStatus(quote) === "Nabídka odeslána",
+  );
+  const deadlines = open
+    .flatMap((order) => dueInfo(order, today) ?? [])
+    .sort((a, b) => a.days - b.days);
+  const { count, net, unpriced } = ordersToInvoice(state);
+  return {
+    work: sumValues(open.map((order) => orderNet(state, order))),
+    offers: {
+      ...sumValues(offers.map(quoteNet)),
+      /** The longest wait for an answer in days. */
+      days: Math.max(0, ...offers.map((quote) => quoteAge(quote, today) ?? 0)),
+    },
+    deadlines: {
+      late: deadlines.filter((due) => due.days < 0).length,
+      soon: deadlines.filter(
+        (due) => due.days >= 0 && due.days <= DUE_SOON_DAYS,
+      ).length,
+      next: deadlines.find((due) => due.days >= 0)?.date ?? null,
+    },
+    invoices: { count, net, unpriced },
+  };
 }
 
 const kilograms = (value: number) => `${value.toLocaleString("cs-CZ")} kg`;
@@ -387,9 +405,18 @@ export function routeWarnings(state: DemoState, today = pragueDate()) {
 export function operationsSummary(source: DemoState, today = pragueDate()) {
   const state = normalizeRuns(normalizeCaseState(source));
   const runs = state.deliveryRuns.filter((run) => run.stops.length);
-  const stopsToday = runs
+  const runsToday = runs
     .filter((run) => run.date === today)
-    .flatMap((run) => runStops(state, run));
+    .map((run) => {
+      const stops = runStops(state, run);
+      return {
+        id: run.id,
+        label: run.name || runLabel(run, state.deliveryRuns),
+        driver: run.driver ?? "",
+        stops: stops.length,
+        done: stops.filter(runStopDone).length,
+      };
+    });
   const upcoming = runs
     .filter((run) => run.date > today)
     .sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -404,9 +431,11 @@ export function operationsSummary(source: DemoState, today = pragueDate()) {
       unscheduled: state.routeOrderIds!.filter((id) => !scheduled.has(id))
         .length,
       today: {
-        runs: runs.filter((run) => run.date === today).length,
-        stops: stopsToday.length,
-        done: stopsToday.filter(runStopDone).length,
+        runs: runsToday.length,
+        stops: runsToday.reduce((sum, run) => sum + run.stops, 0),
+        done: runsToday.reduce((sum, run) => sum + run.done, 0),
+        /** Routes somebody still drives today. */
+        open: runsToday.filter((run) => run.done < run.stops),
       },
       next: upcoming
         ? {

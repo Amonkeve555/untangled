@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { expectToday } from "../helpers/today";
 import AxeBuilder from "@axe-core/playwright";
 import { createDemoState } from "../../src/demo/schema";
 import { ensureDemoQuote } from "../../src/domain/inbox";
@@ -210,12 +211,12 @@ test("add/reorder stops, dispatch and delivery stay consistent with case, dashbo
   await page.getByRole("link", { name: "Otevřít plán rozvozů ↗" }).click();
   await expect(page).toHaveURL(/\/deliveries\?order=order-N-1001/);
   await page.getByRole("link", { name: "Přehled", exact: true }).click();
-  await expect(page.locator(".compact-kpis .metric")).toHaveText([
-    "3",
-    "5",
-    "2",
-    "2",
-  ]);
+  await expectToday(page, {
+    mails: 3,
+    open: 5,
+    lowStock: 2,
+    delivery: "hotovo 1 z 3 zastávek",
+  });
   await page.goto("/?view=pipeline&stage=6");
   await expect(page.locator("#view")).toContainText("N-1001");
   await page.goto("/deliveries");

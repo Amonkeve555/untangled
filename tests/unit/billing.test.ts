@@ -12,7 +12,7 @@ import {
 import { applyCaseCommand, type CaseCommand } from "../../src/domain/cases";
 import {
   caseSteps,
-  openCaseValue,
+  dashboardFigures,
   pipelineRows,
 } from "../../src/domain/dashboard";
 import { ensureDemoQuote } from "../../src/domain/inbox";
@@ -97,7 +97,7 @@ test("a standalone order carries its own price and counts in the pipeline", () =
     pipelineRows(state).find((row) => row.orderId === manual)!.net,
     "12500.50",
   );
-  assert.equal(openCaseValue(caseSteps(state, today)), "12500.5");
+  assert.equal(dashboardFigures(state, today).work.net, "12500.5");
   // Repeating the request creates nothing, another price is another request.
   assert.equal(
     applyOrderCommand(state, create("12 500,50"), now).orders.length,

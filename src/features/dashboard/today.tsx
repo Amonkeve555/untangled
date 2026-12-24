@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { inboxHref } from "@/domain/inbox";
 import { priorityLabels } from "@/domain/mail-flags";
+import { counted, plural } from "@/domain/czech";
 import { dayCount } from "@/domain/next-step";
 import type { DemoState } from "@/demo/schema";
 import {
@@ -10,15 +11,13 @@ import {
   caseSteps,
   dashboardSummary,
   formatMoney,
-  openCaseValue,
   operationsSummary,
   stages,
 } from "@/domain/dashboard";
 import { Card, Button } from "@/components/ui";
 import { Icon } from "@/components/icon";
-/** Czech plural: 1 zpráva, 2–4 zprávy, 5+ zpráv. */
-const plural = (count: number, one: string, few: string, many: string) =>
-  count === 1 ? one : count >= 2 && count <= 4 ? few : many;
+import { Figures } from "./figures";
+import { FirstSteps } from "./first-steps";
 export function Today({
   state,
   onPipeline,
@@ -27,69 +26,45 @@ export function Today({
   onPipeline: (stage?: string) => void;
 }) {
   const summary = dashboardSummary(state);
-  const metrics = [
-    {
-      label: "Nevyřízené e-maily",
-      count: summary.pending,
-      href: inboxHref(),
-      icon: 1,
-      caption: "Čekají na vaši odpověď",
-    },
-    {
-      label: "Otevřené případy",
-      count: summary.active,
-      href: "/?view=pipeline",
-      icon: 2,
-      caption: "Od poptávky po doručení",
-    },
-    {
-      label: "Nízké zásoby",
-      count: summary.lowStock,
-      href: "/inventory",
-      icon: 3,
-      caption: "Položky pod minimem",
-    },
-    {
-      label: "Plánované zastávky",
-      count: summary.stops,
-      href: "/deliveries",
-      icon: 5,
-      caption: "Ve vašem rozvozovém plánu",
-    },
-  ];
   const mails = attentionMails(state);
   const steps = caseSteps(state);
   const stepsToTake = steps.filter((step) => !step.waiting).length;
-  const openValue = openCaseValue(steps);
   const operations = operationsSummary(state);
   const { lowStock, delivery, purchases, warnings } = operations;
   const moreMails = mails.length - DASHBOARD_LIST_LIMIT;
   const moreSteps = steps.length - DASHBOARD_LIST_LIMIT;
   return (
     <>
-      <div className="grid compact-kpis">
-        {metrics.map((metric) => (
-          <Link
-            key={metric.label}
-            className="card metric-card"
-            href={metric.href}
-          >
-            <div className="metric-top">
-              <small>{metric.label}</small>
-              <span className="metric-icon">
-                <Icon index={metric.icon} />
+      <FirstSteps state={state} />
+      <Figures state={state} />
+      {delivery.today.open.length > 0 && (
+        <Card className="today-routes">
+          {delivery.today.open.map((run) => (
+            <Link
+              key={run.id}
+              href={`/deliveries?drive=${encodeURIComponent(run.id)}`}
+            >
+              <span className="operation-icon">
+                <Icon index={5} />
               </span>
-            </div>
-            <div className="metric">{metric.count}</div>
-            <div className="metric-bottom">
-              <span>{metric.caption}</span>
-              <span className="metric-arrow" aria-hidden="true">
-                ↗
+              <span>
+                <strong>
+                  Dnes jede {run.label}
+                  {run.driver && ` · ${run.driver}`}
+                </strong>
+                <small>
+                  {run.done
+                    ? `Hotovo ${run.done} z ${run.stops} zastávek`
+                    : counted(run.stops, "zastávka", "zastávky", "zastávek")}
+                </small>
               </span>
-            </div>
-          </Link>
-        ))}
-      </div>
+              <span className="today-route-open">
+                Režim řidiče <span aria-hidden="true">→</span>
+              </span>
+            </Link>
+          ))}
+        </Card>
+      )}
       <div className="today-grid">
         <Card className="attention-card">
           <div className="section-heading">
@@ -103,9 +78,14 @@ export function Today({
             </div>
             <span
               className="attention-count"
-              aria-label={`${summary.pending} ${plural(summary.pending, "nevyřízený e-mail", "nevyřízené e-maily", "nevyřízených e-mailů")}`}
+              aria-label={counted(
+                mails.length,
+                "nevyřízená konverzace",
+                "nevyřízené konverzace",
+                "nevyřízených konverzací",
+              )}
             >
-              {summary.pending}
+              {mails.length}
             </span>
           </div>
           <div className="attention-list">
@@ -127,7 +107,11 @@ export function Today({
                     {mail.sender} <span aria-hidden="true">·</span>{" "}
                     {mail.provider}
                   </small>
-                  {(mail.priority || mail.inquiry || !!mail.days) && (
+                  {(mail.priority ||
+                    mail.inquiry ||
+                    !!mail.days ||
+                    mail.count > 1 ||
+                    mail.quoteId) && (
                     <span className="attention-tags">
                       {mail.priority && (
                         <span className={`dash-tag ${mail.priority}`}>
@@ -142,6 +126,16 @@ export function Today({
                           className={`dash-tag ${mail.inquiry && mail.days >= INQUIRY_WAITING_DAYS ? "todo" : ""}`}
                         >
                           Čeká {dayCount(mail.days)}
+                        </span>
+                      )}
+                      {mail.count > 1 && (
+                        <span className="dash-tag">
+                          {counted(mail.count, "zpráva", "zprávy", "zpráv")}
+                        </span>
+                      )}
+                      {mail.quoteId && (
+                        <span className="dash-tag">
+                          Kalkulace {mail.quoteId}
                         </span>
                       )}
                     </span>
@@ -166,12 +160,11 @@ export function Today({
               </Link>
               {moreMails > 0 && (
                 <Link className="attention-more" href={inboxHref()}>
-                  {moreMails}{" "}
-                  {plural(
+                  {counted(
                     moreMails,
-                    "další zpráva",
-                    "další zprávy",
-                    "dalších zpráv",
+                    "další konverzace",
+                    "další konverzace",
+                    "dalších konverzací",
                   )}{" "}
                   v e-mailech <span aria-hidden="true">↗</span>
                 </Link>
@@ -189,11 +182,7 @@ export function Today({
             <div>
               <div className="eyebrow">ZAKÁZKY</div>
               <h2 className="card-heading">Další krok</h2>
-              <p>
-                {openValue
-                  ? `Rozpracováno za ${formatMoney(openValue)} bez DPH.`
-                  : "Co je potřeba udělat u rozpracovaných zakázek."}
-              </p>
+              <p>Co udělat dál. Nejdřív to, co spěchá.</p>
             </div>
             <span
               className="steps-count"
@@ -253,8 +242,7 @@ export function Today({
           {moreSteps > 0 && (
             <div className="attention-footer">
               <Link className="attention-more" href="/?view=pipeline">
-                {moreSteps}{" "}
-                {plural(
+                {counted(
                   moreSteps,
                   "další zakázka",
                   "další zakázky",
@@ -321,9 +309,9 @@ export function Today({
               </strong>
               <small>
                 {delivery.today.stops
-                  ? `${delivery.today.runs} ${plural(delivery.today.runs, "trasa", "trasy", "tras")} · hotovo ${delivery.today.done} z ${delivery.today.stops} ${delivery.today.stops === 1 ? "zastávky" : "zastávek"}`
+                  ? `${counted(delivery.today.runs, "trasa", "trasy", "tras")} · hotovo ${delivery.today.done} z ${delivery.today.stops} ${delivery.today.stops === 1 ? "zastávky" : "zastávek"}`
                   : delivery.next
-                    ? `${delivery.next.label} · ${delivery.next.stops} ${plural(delivery.next.stops, "zastávka", "zastávky", "zastávek")}`
+                    ? `${delivery.next.label} · ${counted(delivery.next.stops, "zastávka", "zastávky", "zastávek")}`
                     : `Vybrané zastávky: ${delivery.planned}`}
                 {(delivery.today.stops || delivery.next) && delivery.unscheduled
                   ? ` · bez termínu: ${delivery.unscheduled}`

@@ -49,7 +49,13 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
     "Tesařství Zkouška",
   );
 
-  await page.goto("/inventory");
+  // A new company is guided to its first offer; the data ticks the steps.
+  await page.goto("/");
+  const firstSteps = page.locator(".first-steps");
+  await expect(firstSteps).toContainText("Hotovo 0 z 4");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await firstSteps.getByRole("link", { name: "Přidejte zboží a ceny" }).click();
+  await expect(page).toHaveURL(/\/inventory$/);
   await page.getByRole("button", { name: "+ Přidat zboží" }).click();
   await page.getByLabel("Název zboží").fill("Prkno modřín");
   await page.getByLabel("Jednotka").selectOption("m²");
@@ -223,6 +229,12 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
   expect(saved.offers).toHaveLength(1);
   expect(saved.offers[0]).toMatchObject({ version: 1, via: "manual" });
 
+  await page.goto("/");
+  await expect(page.locator(".metric-card").first()).toContainText(
+    "15\u00a0400 Kč",
+  );
+  await expect(firstSteps, "everything is done").toHaveCount(0);
+
   // Real records are never called samples, on any screen of the daily work.
   for (const path of [
     "/",
@@ -265,6 +277,14 @@ test("an own company goes from a real inquiry to a confirmed order with its own 
   const cleared = await workspace(page);
   for (const key of ["mails", "quotes", "orders", "products", "mailboxes"])
     expect(cleared.state[key], key).toEqual([]);
+  // The company's details stay, so the guide continues from there until it is hidden.
+  await page.goto("/");
+  await expect(firstSteps).toContainText("Hotovo 1 z 4");
+  await firstSteps.getByRole("button", { name: "Skrýt" }).click();
+  await expect(firstSteps).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator(".steps-card")).toBeVisible();
+  await expect(firstSteps).toHaveCount(0);
 
   await switchTo(page, demo.tenantId);
   await expect(page.locator(".demo")).toContainText("Demo prostředí");

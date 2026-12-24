@@ -15,6 +15,13 @@ export function formatMoney(value: Decimal.Value) {
     " Kč"
   );
 }
+/** Amount for a headline: whole crowns, tens of millions shortened. */
+export function formatWholeMoney(value: Decimal.Value) {
+  const amount = new Decimal(value);
+  return amount.gte(10_000_000)
+    ? `${amount.div(1_000_000).toFixed(1).replace(".", ",")} mil. Kč`
+    : formatMoney(amount.toFixed(0, Decimal.ROUND_HALF_UP));
+}
 /** Value of a calculation without VAT. */
 export const quoteNet = (quote: Pick<DemoQuote, "lines">) =>
   new Decimal(caseTotals(quote).net).toString();

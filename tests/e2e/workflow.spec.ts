@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { expectToday } from "../helpers/today";
 for (const [width, height, shortage] of [
   [1440, 900, true],
   [390, 844, false],
@@ -153,12 +154,12 @@ for (const [width, height, shortage] of [
     await expect(page.getByRole("dialog")).toBeVisible();
     await page.keyboard.press("Escape");
     await page.goto("/");
-    await expect(page.locator(".compact-kpis .metric")).toHaveText([
-      "2",
-      "5",
-      "2",
-      "2",
-    ]);
+    await expectToday(page, {
+      mails: 2,
+      open: 5,
+      lowStock: 2,
+      delivery: "Vybrané zastávky: 2",
+    });
     const state = await page.evaluate(() =>
       JSON.parse(localStorage.getItem("businessHubV08Demo")!),
     );

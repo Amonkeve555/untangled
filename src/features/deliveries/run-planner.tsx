@@ -6,6 +6,7 @@ import type { DemoState } from "@/demo/schema";
 import type { DeliveryCommand, DeliveryRow } from "@/domain/deliveries";
 import {
   companyDepot,
+  defaultDepot,
   formatRunDate,
   pragueDate,
   runLabel,
@@ -20,7 +21,6 @@ import {
 import { StopCard } from "./stop-card";
 import { LoadInput, RunCrew, VehicleManager, WeightManager } from "./run-crew";
 import { DistanceForm } from "./distance-form";
-import { deliveryOrigin } from "@/domain/mapy";
 import { useOwnCompany } from "@/demo/repository";
 import { OriginEditor } from "./origin-editor";
 import { ProofPanel } from "./proof-panel";
@@ -187,11 +187,15 @@ export function RunPlanner({
         <OriginEditor
           label="Výchozí místo výjezdu firmy"
           value={companyDepot(state)}
-          fallback={deliveryOrigin}
+          fallback={defaultDepot(state)}
           fallbackLabel={
-            ownCompany ? "výchozí, nastavte si vlastní" : "ukázkový sklad"
+            state.companyProfile?.address
+              ? "adresa firmy"
+              : ownCompany
+                ? "výchozí, nastavte si vlastní"
+                : "ukázkový sklad"
           }
-          custom={companyDepot(state) !== deliveryOrigin}
+          custom={companyDepot(state) !== defaultDepot(state)}
           blocked={blocked}
           onSave={(value) => onRun({ kind: "run-depot", value })}
         />

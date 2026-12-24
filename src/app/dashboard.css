@@ -167,7 +167,12 @@
 }
 .workspace-root .compact-kpis {
   gap: 14px;
-  margin-bottom: var(--space-section);
+  margin-bottom: 0;
+}
+.workspace-root .figures-note {
+  margin: 8px 4px 16px;
+  font-size: 11px;
+  color: var(--muted);
 }
 .workspace-root .metric-card {
   display: block;
@@ -217,9 +222,15 @@
   font-family: var(--display-font);
   font-weight: 800;
   line-height: 1.15;
-  font-size: 34px;
-  letter-spacing: -1.2px;
-  margin: 9px 0 11px;
+  /* Amounts in millions fit a quarter of the workspace. */
+  font-size: clamp(22px, 2.5cqw, 32px);
+  letter-spacing: -0.8px;
+  word-spacing: 0.06em;
+  white-space: nowrap;
+  margin: 12px 0 13px;
+}
+.workspace-root .metric-card.late .metric {
+  color: #a32b1c;
 }
 .workspace-root .metric-bottom {
   font-size: 11px;
@@ -244,6 +255,124 @@
 }
 .workspace-root .metric-card:first-child .metric-arrow {
   color: var(--orange);
+}
+.workspace-root .first-steps {
+  padding: 24px;
+  margin: 0 0 var(--space-section);
+  border-color: var(--accent-line);
+  background: linear-gradient(115deg, var(--accent-soft), var(--paper) 60%);
+}
+.workspace-root .first-steps ol {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.workspace-root .first-steps li {
+  position: relative;
+  display: flex;
+  gap: 11px;
+  align-items: flex-start;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.workspace-root .first-steps li.next {
+  border-color: var(--orange);
+}
+.workspace-root .first-steps li.done {
+  background: transparent;
+}
+.workspace-root .first-step-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.workspace-root .first-steps .done .first-step-mark {
+  color: #276443;
+  background: #e3f3e9;
+}
+.workspace-root .first-steps a,
+.workspace-root .first-steps strong {
+  display: block;
+  font-weight: 700;
+  color: var(--ink);
+}
+.workspace-root .first-steps a {
+  text-underline-offset: 3px;
+}
+/* The whole tile opens the step, the name stays the link. */
+.workspace-root .first-steps a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+.workspace-root .first-steps .done strong {
+  font-weight: 600;
+  color: var(--muted);
+}
+.workspace-root .first-steps small {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.workspace-root .first-steps .done small {
+  display: none;
+}
+.workspace-root .today-routes {
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  margin: 0 0 var(--space-section);
+}
+.workspace-root .today-routes a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 13px;
+  align-items: center;
+  padding: 11px 14px;
+  border-radius: 14px;
+  color: var(--ink);
+  text-decoration: none;
+}
+.workspace-root .today-routes a:hover {
+  background: var(--paper);
+}
+.workspace-root .today-routes strong,
+.workspace-root .today-routes small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.workspace-root .today-routes strong {
+  font-size: 13px;
+}
+.workspace-root .today-routes small {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.workspace-root .today-route-open {
+  padding: 10px 16px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--night);
+  background: var(--orange);
 }
 .workspace-root .today-grid {
   display: grid;
@@ -921,8 +1050,12 @@
   }
 }
 @container workspace (max-width: 850px) {
-  .workspace-root .compact-kpis {
+  .workspace-root .compact-kpis,
+  .workspace-root .first-steps ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace-root .metric {
+    font-size: clamp(21px, 5cqw, 32px);
   }
   .workspace-root .today-grid {
     grid-template-columns: 1fr;
@@ -1074,6 +1207,11 @@
   .workspace-root .today-grid {
     gap: 18px;
   }
+  .workspace-root .first-steps ol {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .workspace-root .first-steps,
   .workspace-root .today-grid > .card,
   .workspace-root .operations-card,
   .workspace-root .journey-card {

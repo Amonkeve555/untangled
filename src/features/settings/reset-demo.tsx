@@ -160,7 +160,7 @@ export function ResetDemo() {
           </dl>
           <p className="settings-muted">
             {ownCompany
-              ? "Smaže se také sklad, dodavatelé, poznámky, plán rozvozů, vozidla, konverzace asistenta a připojení e-mailových schránek. E-maily ve vaší schránce zůstanou."
+              ? "Smaže se také sklad, dodavatelé, poznámky, plán rozvozů, vozidla, konverzace asistenta a připojení e-mailových schránek. E-maily ve vaší schránce a údaje firmy zůstanou."
               : `Obnoví se také poznámky, historie, evidence dokumentů, plán rozvozů a konverzace asistenta. ${
                   connected
                     ? "Připojené e-mailové schránky se odpojí. Přihlášení zůstane zachované."
