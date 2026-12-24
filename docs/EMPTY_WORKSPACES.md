@@ -12,6 +12,17 @@ An empty company starts with zero messages/mailboxes, quotes, orders, stock, pro
 
 The empty catalog/directory remain read-only in this slice. Manual standalone orders, free-text purchase proposals, delivery planning and fictional assistant/actions can operate through their existing supported commands. Catalog/contact editing and live integrations remain future work; an empty company does not complete the real-data security gate or enable live sends/AI. Reviewed reset returns it to empty state rather than restoring demo products/messages. Team/access/save audit and action approval history remain separate and retained.
 
+## Own goods in calculations (0.14.1, 2026-12-24)
+
+Companies created here work with real records since the security sign-off, but several places still assumed the sample catalog:
+
+- A calculation created from an e-mail contained the sample "Doprava" line, which the server refused. A calculation from real mail now starts without lines; sample inquiries keep their prepared ones. "+ Přidat položku" and the purchase form offer the company's own goods.
+- Clearing a company that already had goods asked the server to store the sample company, which failed. Clearing now returns an empty company whenever the catalog has no sample goods.
+- The second standalone order was numbered Z-1042. Own companies count from Z-1.
+- Sample wording ("Demo prostředí", "(demo)", "jen fiktivní data") is shown only in the sample company.
+
+`tests/unit/own-company.test.ts` and `tests/cloud/own-company.spec.ts` (actual migrations) cover these.
+
 ## Compatibility and security
 
 `bh_tenants.created_by` records provenance for multiple owned companies. A new unique `home_actor` marks the one personal demo home; existing tenants are backfilled from the former unique creator. The home initializer and pre-enrollment compatibility writer retain their home-only behavior, while scoped selection remains authoritative for current code. Added owned companies never make first-login/home selection ambiguous. The creator FK remains restrictive to avoid cascading shared-business loss on account deletion; administrative deletion/ownership lifecycle is still a separate gate.

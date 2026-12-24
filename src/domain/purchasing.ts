@@ -221,7 +221,7 @@ export function applyPurchaseCommand(
     throw new Error("Nákup nemá vyplněné údaje.");
   if (command.kind === "purchase-approve") purchase.approved = true;
   else {
-    if (!purchase.approved) throw new Error("Nejprve schvalte nákup (demo).");
+    if (!purchase.approved) throw new Error("Nejprve schvalte nákup.");
     purchase.received = true;
   }
   return demoSchema.parse(state);

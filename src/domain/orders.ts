@@ -2,6 +2,7 @@ import { z } from "zod";
 import { demoSchema, type DemoState } from "@/demo/schema";
 import {
   changeRoute,
+  hasSampleCatalog,
   normalizeCaseState,
   orderIsPlanned,
 } from "@/demo/case-adapter";
@@ -92,8 +93,8 @@ export function applyOrderCommand(
         throw new Error("Požadavek na vytvoření už byl použit s jinými údaji.");
       return state;
     }
-    // Demo companies continue after the fictional Z-1041..; a company with no orders starts at Z-1.
-    const floor = state.orders.length ? 1041 : 0;
+    // The sample company continues after its fictional Z-1041..; an own company starts at Z-1.
+    const floor = state.orders.length && hasSampleCatalog(state) ? 1041 : 0;
     const max = state.orders.reduce(
       (max, order) => Math.max(max, Number(order.number?.slice(2)) || floor),
       floor,

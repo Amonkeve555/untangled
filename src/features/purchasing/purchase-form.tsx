@@ -1,8 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { DemoState } from "@/demo/schema";
 import { Button, Card } from "@/components/ui";
 import { getProducts } from "@/demo/case-adapter";
+import { useCompanyLabel, useOwnCompany } from "@/demo/repository";
 import {
   materialUnits,
   supplierNames,
@@ -22,8 +24,14 @@ export function PurchaseForm({
   onClose(): void;
   onCreate(command: ManualPurchaseCommand): Promise<boolean>;
 }) {
-  const demoProducts = getProducts(state);
-  const [productId, setProductId] = useState("larch-decking");
+  const ownCompany = useOwnCompany(),
+    label = useCompanyLabel();
+  const goods = getProducts(state).filter(
+    (product) => !("service" in product && product.service),
+  );
+  const [chosen, setProductId] = useState<string | null>(null);
+  // The first good is offered; a company without goods types the name itself.
+  const productId = chosen ?? goods[0]?.id ?? "custom";
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("");
   const [unit, setUnit] = useState<MaterialUnit>("ks");
@@ -34,7 +42,7 @@ export function PurchaseForm({
     : (suppliers[0] ?? "");
   const requestId = useRef<string | null>(null);
   const first = useRef<HTMLSelectElement>(null);
-  const product = demoProducts.find((product) => product.id === productId);
+  const product = goods.find((product) => product.id === productId);
   const dirty = !!name || !!amount;
   const change = () => {
     requestId.current = null;
@@ -61,8 +69,10 @@ export function PurchaseForm({
         <Button onClick={onClose}>Zavřít formulář</Button>
       </div>
       <p className="purchase-muted">
-        Připravíte pouze návrh. Schválení je samostatný krok a odeslání se jen
-        simuluje.
+        Připravíte pouze návrh. Schválení je samostatný krok a{" "}
+        {ownCompany
+          ? "dodavateli se nic neposílá, objednávku mu předáte sami."
+          : "odeslání se jen simuluje."}
       </p>
       <form
         onSubmit={async (event) => {
@@ -94,19 +104,17 @@ export function PurchaseForm({
               onChange={(event) => {
                 change();
                 setProductId(event.target.value);
-                const next = demoProducts.find(
+                const next = goods.find(
                   (product) => product.id === event.target.value,
                 );
                 if (next?.supplier) setSupplier(next.supplier);
               }}
             >
-              {demoProducts
-                .filter((product) => !("service" in product && product.service))
-                .map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name}
-                  </option>
-                ))}
+              {goods.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name}
+                </option>
+              ))}
               <option value="custom">Jiný materiál</option>
             </select>
           </label>
@@ -180,11 +188,17 @@ export function PurchaseForm({
                 (!product && !name.trim())
               }
             >
-              Připravit návrh (demo)
+              {label("Připravit návrh (demo)")}
             </Button>
           </div>
         </fieldset>
       </form>
+      {!suppliers.length && (
+        <p className="purchase-muted">
+          Nákup potřebuje dodavatele.{" "}
+          <Link href="/settings/suppliers">Přidat prvního dodavatele ↗</Link>
+        </p>
+      )}
       {!product && (
         <p className="purchase-muted">
           Volný název se automaticky nepáruje s ceníkem. Případné překryvy

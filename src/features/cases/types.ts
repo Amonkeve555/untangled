@@ -35,6 +35,12 @@ export interface CaseViewProps {
   run(command: CaseCommand, message?: string): Promise<boolean>;
   field(key: string, value: string, command: CaseCommand): Promise<void>;
   action(kind: SimpleCaseAction, message: string): Promise<boolean>;
+  /** Outcome of an action that saves outside case commands, e.g. a sent e-mail. */
+  report(result: { error?: string; notice?: string }): void;
+  /** The company its owner created: real records, no demo wording. */
+  ownCompany: boolean;
+  /** Drops the "(demo)" mark in an own company. */
+  label(text: string): string;
   sourceLink: ReactNode;
   approveActions: ReactNode;
 }

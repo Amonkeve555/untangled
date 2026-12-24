@@ -74,6 +74,35 @@ test("cloud store serializes edits, preserves latest state, and blocks further w
   );
 });
 
+test("a change refused before sending is reported without locking the workspace", async () => {
+  let writes = 0;
+  const store = new CloudStore(async (_url, init) => {
+    if (!init?.method)
+      return Response.json({
+        tenantId: "tenant-a",
+        revision: 0,
+        state: createDemoState(),
+      });
+    return Response.json({ revision: ++writes });
+  });
+  await store.load();
+  const refused = await store.update(() => {
+    throw new Error("Odpověď už byla odeslána.");
+  });
+  assert.equal(refused.error, "Odpověď už byla odeslána.");
+  const invalid = await store.update((state) => ({ ...state, km: -1 }));
+  assert.equal(
+    invalid.error,
+    "Změnu nejde uložit, některý údaj není platný.",
+    "validation details are never shown to the person",
+  );
+  assert.equal(store.error, null);
+  assert.equal(writes, 0);
+  const saved = await store.update((state) => ({ ...state, km: 70 }));
+  assert.equal(saved.error, null);
+  assert.equal(store.snapshot?.state.km, 70);
+});
+
 test("actual PostgreSQL RLS denies cross-tenant access, direct writes, revoked roles and stale saves", async () => {
   const db = new PGlite();
   try {

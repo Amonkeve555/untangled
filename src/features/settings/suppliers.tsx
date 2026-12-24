@@ -3,7 +3,11 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useEffect, useRef } from "react";
 import { Button, Card } from "@/components/ui";
-import { useDemoRepository } from "@/demo/repository";
+import {
+  useCompanyLabel,
+  useDemoRepository,
+  useOwnCompany,
+} from "@/demo/repository";
 import { supplierHref, supplierRows } from "@/domain/suppliers";
 import {
   AddSupplierForm,
@@ -11,6 +15,8 @@ import {
   SupplierContacts,
 } from "@/features/catalog/add-forms";
 export function Suppliers() {
+  const ownCompany = useOwnCompany(),
+    label = useCompanyLabel();
   const repository = useDemoRepository(),
     params = useSearchParams(),
     router = useRouter();
@@ -191,9 +197,9 @@ export function Suppliers() {
                     <small>
                       {purchase.quantityLabel} ·{" "}
                       {purchase.received
-                        ? "Přijato (demo)"
+                        ? label("Přijato (demo)")
                         : purchase.approved
-                          ? "Schváleno (demo)"
+                          ? label("Schváleno (demo)")
                           : "Čeká na schválení"}
                     </small>
                   </Link>
@@ -204,8 +210,10 @@ export function Suppliers() {
                 </p>
               )}
               <p className="settings-muted">
-                Vazby vycházejí z ukázkového ceníku a dodavatele zvoleného v
-                nákupu. Nákup vyžaduje samostatné schválení.
+                Vazby vycházejí z{" "}
+                {ownCompany ? "vašeho skladu" : "ukázkového ceníku"} a
+                dodavatele zvoleného v nákupu. Nákup vyžaduje samostatné
+                schválení.
               </p>
             </>
           ) : (

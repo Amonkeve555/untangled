@@ -21,6 +21,7 @@ import { StopCard } from "./stop-card";
 import { LoadInput, RunCrew, VehicleManager, WeightManager } from "./run-crew";
 import { DistanceForm } from "./distance-form";
 import { deliveryOrigin } from "@/domain/mapy";
+import { useOwnCompany } from "@/demo/repository";
 import { OriginEditor } from "./origin-editor";
 import { ProofPanel } from "./proof-panel";
 import { StopNotice, WindowInput } from "./stop-notice";
@@ -56,6 +57,7 @@ export function RunPlanner({
   onDistance(value: string | null): void;
   onRun(command: DeliveryCommand): Promise<boolean>;
 }) {
+  const ownCompany = useOwnCompany();
   const runs = state.deliveryRuns ?? [];
   const today = pragueDate();
   const dayRuns = runs.filter((run) => run.date === day);
@@ -186,7 +188,9 @@ export function RunPlanner({
           label="Výchozí místo výjezdu firmy"
           value={companyDepot(state)}
           fallback={deliveryOrigin}
-          fallbackLabel="ukázkový sklad"
+          fallbackLabel={
+            ownCompany ? "výchozí, nastavte si vlastní" : "ukázkový sklad"
+          }
           custom={companyDepot(state) !== deliveryOrigin}
           blocked={blocked}
           onSave={(value) => onRun({ kind: "run-depot", value })}

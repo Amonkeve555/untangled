@@ -12,6 +12,8 @@ export function CaseDocuments({
   documentName,
   setDocumentName,
   run,
+  ownCompany,
+  label,
 }: CaseViewProps) {
   return (
     <Card>
@@ -28,13 +30,13 @@ export function CaseDocuments({
           disabled={blocked}
           onClick={() => {
             const url = URL.createObjectURL(
-              new Blob([quoteDocument(quote, state)], {
+              new Blob([quoteDocument(quote, state, !ownCompany)], {
                 type: "text/html;charset=utf-8",
               }),
             );
             const link = document.createElement("a");
             link.href = url;
-            link.download = `${quote.id}-demo.html`;
+            link.download = `${quote.id}${ownCompany ? "" : "-demo"}.html`;
             link.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}
@@ -81,7 +83,7 @@ export function CaseDocuments({
       </p>
       {!!quote.approvedRevisions?.length && (
         <div className="case-revisions">
-          <h4>Schválené revize (demo)</h4>
+          <h4>{label("Schválené revize (demo)")}</h4>
           {quote.approvedRevisions.map((revision) => (
             <p key={revision.version}>
               Revize {revision.version}:{" "}

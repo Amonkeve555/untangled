@@ -4,6 +4,7 @@ import {
   createEmptyState,
   type DemoState,
 } from "@/demo/schema";
+import { hasSampleCatalog } from "@/demo/case-adapter";
 // JSONB may reorder object keys; reviewed content must not depend on transport key order.
 function canonicalJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalJson);
@@ -40,11 +41,11 @@ export async function applySettingsCommand(
   const command = settingsCommandSchema.parse(input);
   if ((await settingsSnapshotHash(state)) !== command.expected)
     throw new Error(
-      "Ukázková data se změnila. Zavřete potvrzení a zkontrolujte aktuální stav.",
+      "Data se změnila. Zavřete potvrzení a zkontrolujte aktuální stav.",
     );
-  return state.products?.length === 0 && state.stock.length === 0
-    ? createEmptyState()
-    : createDemoState();
+  // The sample goods cannot be deleted, so a catalog without them belongs to an own
+  // company: it must come back empty, never filled with the sample company's records.
+  return hasSampleCatalog(state) ? createDemoState() : createEmptyState();
 }
 export const integrations = [
   {
@@ -53,7 +54,7 @@ export const integrations = [
     category: "E-maily",
     description: "Seznam, Gmail, firemní hosting a další schránky přes IMAP.",
     detail:
-      "Vlastník firmy připojí existující schránku pomocí hesla pro aplikace. Aplikace poštu jen čte, nic nemaže ani neodesílá.",
+      "Vlastník firmy připojí existující schránku pomocí hesla pro aplikace. Odpověď odejde, až ji potvrdíte. Do koše ve schránce přesuneme zprávu, jen když to sami zvolíte.",
     href: "/settings/mail",
     label: "Nastavit schránky",
   },
@@ -63,7 +64,7 @@ export const integrations = [
     category: "Rozvozy",
     description: "Výpočet kilometrů trasy rozvozu.",
     detail:
-      "V Rozvozech spočítá kilometry ze Sivic přes zastávky a otevře trasu v Mapy.com. Pořadí zastávek určujete ručně, výsledek před uložením zkontrolujete. Klíč MAPY_API_KEY nastavuje správce na serveru.",
+      "V Rozvozech spočítá kilometry od místa výjezdu, navrhne kratší pořadí zastávek a otevře trasu v Mapy.com. Pořadí určujete ručně, výsledek před uložením zkontrolujete. Klíč MAPY_API_KEY nastavuje správce na serveru.",
     href: "/deliveries",
     label: "Otevřít ruční plánování",
   },
@@ -75,7 +76,7 @@ export const integrations = [
     detail:
       "Objednávky, produkty ani zákazníky z e-shopu zatím nenačítáme. Před propojením bude potřeba dohodnout rozsah synchronizace.",
     href: "/cases",
-    label: "Otevřít ukázkové zakázky",
+    label: "Otevřít zakázky",
   },
   {
     id: "sb-complete",
@@ -83,17 +84,17 @@ export const integrations = [
     category: "Sklad",
     description: "Budoucí návaznost na skladový systém.",
     detail:
-      "Podporovaný způsob propojení je potřeba ověřit s dodavatelem systému. Zásoby v aplikaci jsou fiktivní a se skladem se nesynchronizují.",
+      "Podporovaný způsob propojení je potřeba ověřit s dodavatelem systému. Zásoby vedete přímo v aplikaci, s jiným systémem se nesynchronizují.",
     href: "/inventory",
-    label: "Otevřít ukázkový sklad",
+    label: "Otevřít sklad",
   },
   {
     id: "ai",
     name: "AI asistent",
     category: "Asistent",
-    description: "Návrhy textů a odpovědi nad ukázkou.",
+    description: "Návrhy odpovědí a přehled o firmě.",
     detail:
-      "Používáme ukázková pravidla. Volitelné připojení OpenRouter nebo kompatibilní služby spravuje správce na serveru. Asistent nic sám neschvaluje ani neposílá.",
+      "Bez připojení odpovídá podle pravidel. Živou AI přes OpenRouter nebo kompatibilní službu zapíná správce na serveru. Asistent nic sám neschvaluje ani neposílá.",
     href: "/settings/ai",
     label: "Zobrazit stav AI připojení",
   },

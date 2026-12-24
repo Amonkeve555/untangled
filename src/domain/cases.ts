@@ -1,6 +1,7 @@
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { demoSchema, type DemoQuote, type DemoState } from "@/demo/schema";
+import { isAnswered, isRealMail } from "./mail-flags";
 import { dispatchedStatuses, reservations } from "./stock";
 import {
   caseRecord,
@@ -307,10 +308,17 @@ export function applyCaseCommand(
       quote.notes = command.value;
       break;
     case "reply":
-      if (mail.draft !== command.value) mail.sent = false;
+      if (mail.draft === command.value) break;
+      if (isRealMail(mail) && isAnswered(mail))
+        throw new Error("Odpověď už byla odeslána, text nejde změnit.");
+      mail.sent = false;
       mail.draft = command.value;
       break;
     case "approve-reply":
+      if (isRealMail(mail))
+        throw new Error(
+          "Odpověď na skutečný e-mail se jen neschvaluje, musí se odeslat ze schránky.",
+        );
       if (!mail.draft.trim())
         throw new Error("Před schválením napište odpověď.");
       if (!mail.sent) {
@@ -395,8 +403,7 @@ export function applyCaseCommand(
           log(`Nákup schválen (demo): ${purchase.name}`);
         }
       } else {
-        if (!purchase.approved)
-          throw new Error("Nejprve schvalte nákup (demo).");
+        if (!purchase.approved) throw new Error("Nejprve schvalte nákup.");
         if (!purchase.received) {
           purchase.received = true;
           log(`Příjem potvrzen (demo): ${purchase.name}`);
@@ -467,7 +474,13 @@ const escapeHtml = (value: string) =>
         char
       ]!,
   );
-export function quoteDocument(quote: DemoQuote, state?: DemoState) {
+/** Printable offer. A sample one says so; an own company's offer is a real document. */
+export function quoteDocument(
+  quote: DemoQuote,
+  state?: DemoState,
+  sample = true,
+) {
+  const title = `${escapeHtml(quote.id)}${sample ? " – DEMO" : ""}`;
   const totals = caseTotals(quote);
   const rows = quote.lines
     .map((line, index) => {
@@ -475,5 +488,5 @@ export function quoteDocument(quote: DemoQuote, state?: DemoState) {
       return `<tr><td>${escapeHtml(product.name)}</td><td>${line.qty} ${escapeHtml(product.unit)}</td><td>${totals.lineNet[index]} Kč</td></tr>`;
     })
     .join("");
-  return `<!doctype html><html lang="cs"><meta charset="utf-8"><title>${escapeHtml(quote.id)} – DEMO</title><h1>Cenová nabídka ${escapeHtml(quote.id)} – DEMO</h1><p>${escapeHtml(quote.customer)} · ${escapeHtml(quote.subject)}</p><p>Místo dodání: ${escapeHtml(quote.place)}</p><table border="1" cellpadding="8"><tr><th>Položka</th><th>Množství</th><th>Cena bez DPH</th></tr>${rows}</table><p>Bez DPH: ${totals.net} Kč · DPH 21 %: ${totals.vat} Kč</p><h2>Celkem: ${totals.gross} Kč</h2><p>Revize ${quote.version ?? 1}. Fiktivní ukázka, nezávazná.</p></html>`;
+  return `<!doctype html><html lang="cs"><meta charset="utf-8"><title>${title}</title><h1>Cenová nabídka ${title}</h1><p>${escapeHtml(quote.customer)} · ${escapeHtml(quote.subject)}</p><p>Místo dodání: ${escapeHtml(quote.place)}</p><table border="1" cellpadding="8"><tr><th>Položka</th><th>Množství</th><th>Cena bez DPH</th></tr>${rows}</table><p>Bez DPH: ${totals.net} Kč · DPH 21 %: ${totals.vat} Kč</p><h2>Celkem: ${totals.gross} Kč</h2><p>Revize ${quote.version ?? 1}.${sample ? " Fiktivní ukázka, nezávazná." : ""}</p></html>`;
 }

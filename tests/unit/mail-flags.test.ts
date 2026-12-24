@@ -170,7 +170,13 @@ test("list filters combine priority, read, handled and inquiry", () => {
   const base = createDemoState().mails[0];
   const mails = [
     { ...base, id: "imap-a", read: false, priority: "high", inquiry: true },
-    { ...base, id: "imap-b", read: true, sent: true },
+    {
+      ...base,
+      id: "imap-b",
+      read: true,
+      sent: true,
+      sentAt: "2026-12-21T09:00:00.000Z",
+    },
     { ...base, id: "imap-c", read: true, priority: "low", inquiry: false },
   ] as unknown as (typeof base)[];
   const ids = (filters: Parameters<typeof filterMails>[1]) =>

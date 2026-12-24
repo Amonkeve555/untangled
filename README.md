@@ -14,6 +14,8 @@ The original `index.html` is preserved in pushed Git commit `33ca7ec9cc4f8059621
 
 [Untangle landing, screenshots and animation](docs/UNTANGLE_LANDING.md)
 
+What changed in each version: [CHANGELOG.md](CHANGELOG.md) (Czech, for the whole team). How releases are made and rolled back: [docs/RELEASES.md](docs/RELEASES.md).
+
 ## Entry and account navigation
 
 On the hosted Supabase app, signed-out visitors see a Czech landing page at `/`; signed-in users keep the dashboard at `/`. `/welcome` always opens the landing page and `/login` opens password login. Use **Účet** (the person icon on mobile) in the workspace top bar to see the signed-in email and choose **Odhlásit se**. Logout waits for queued React saves; failed saves require an explicit discard choice. Successful logout returns to the landing page. Vercel Authentication protects preview deployments only; production visitors use the application's Supabase login without Vercel access approval.

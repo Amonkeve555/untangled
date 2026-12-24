@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Untangle | Pracovní prostor",
   robots: { index: false, follow: false },
-  description: "Provozní pracovní prostor · ukázková data",
+  description: "E-maily, nabídky, zakázky, sklad a rozvoz na jednom místě.",
 };
 export default async function RootLayout({
   children,

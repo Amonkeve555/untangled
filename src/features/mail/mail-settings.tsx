@@ -113,8 +113,9 @@ export function MailSettings() {
             načte nové zprávy z Doručené pošty za posledních 14 dní.
           </li>
           <li>
-            Poštu jen čte: na serveru nic nemaže, nepřesouvá ani neoznačuje jako
-            přečtené. Odpověď odešle až poté, co ji zkontrolujete a potvrdíte.
+            Při načítání poštu jen čte: nic nemaže, nepřesouvá ani neoznačuje
+            jako přečtené. Zprávu přesune do koše, jen když to při mazání sami
+            zvolíte. Odpověď odešle až poté, co ji zkontrolujete a potvrdíte.
           </li>
           <li>
             Použijte <strong>heslo pro aplikace</strong>, ne hlavní heslo k

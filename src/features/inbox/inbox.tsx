@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDemoRepository } from "@/demo/repository";
+import { useDemoRepository, useOwnCompany } from "@/demo/repository";
 import {
   approveDemoReply,
   editDemoReply,
@@ -28,6 +28,7 @@ import {
 import { mailThread, splitQuoted, threadSizes } from "@/domain/mail-thread";
 import { replyEnvelope } from "@/domain/mail-sync";
 import {
+  isAnswered,
   isInquiry,
   isRealMail,
   filterMails,
@@ -90,6 +91,7 @@ export function Inbox() {
     text: string;
   } | null>(null);
   const ai = useAiConnection();
+  const ownCompany = useOwnCompany();
   const subject = useRef<HTMLHeadingElement>(null);
   const explicit = params.has("mail");
   const selectedId = selected?.id;
@@ -257,7 +259,7 @@ export function Inbox() {
   if (!repository.ready)
     return (
       <div className="card inbox-placeholder" role="status">
-        Načítání ukázkových zpráv…
+        Načítání zpráv…
       </div>
     );
   const existing =
@@ -265,10 +267,12 @@ export function Inbox() {
     repository.state.quotes.find(
       (quote) => repository.state.mails[quote.mail]?.id === selected.id,
     );
-  const approved = !!selected?.sent && unsaved[selected.id] === undefined;
+  const approved =
+    !!selected && isAnswered(selected) && unsaved[selected.id] === undefined;
   // A message from a connected mailbox gets a real reply instead of the demo approval.
-  const live = !!selected && !!replyEnvelope(repository.state, selected.id);
-  const liveSent = live && !!selected?.sent;
+  const real = !!selected && isRealMail(selected);
+  const live = real && !!replyEnvelope(repository.state, selected.id);
+  const liveSent = real && isAnswered(selected);
   const sender = senderParts(selected?.from ?? "");
   const timeline = selected
     ? threadTimeline(mailThread(repository.state, selected.id), selected.id)
@@ -489,7 +493,7 @@ export function Inbox() {
                       </span>
                       <span className="mail-list-badges">
                         {isRealMail(mail) ? (
-                          mail.sent ? (
+                          isAnswered(mail) ? (
                             <span className="mail-state approved">
                               Odpovězeno
                             </span>
@@ -520,7 +524,9 @@ export function Inbox() {
           <div className="inbox-list-footer">
             {realMail
               ? "Připojená schránka · odpovědi až po vašem potvrzení"
-              : "Ukázkové schránky · bez živého připojení"}
+              : ownCompany
+                ? "Zatím není připojená žádná schránka"
+                : "Ukázkové schránky · bez živého připojení"}
           </div>
         </div>
         <div className="inbox-reader">
@@ -551,7 +557,7 @@ export function Inbox() {
                   </span>
                   <span className={`mail-state${approved ? " approved" : ""}`}>
                     {approved
-                      ? live
+                      ? real
                         ? "Odpověď odeslána"
                         : "Odpověď schválena (demo)"
                       : "Čeká na odpověď"}
@@ -601,7 +607,7 @@ export function Inbox() {
                     )}
                     <small>
                       Komu: {recipient(selected)}
-                      {live ? "" : " · ukázka"}
+                      {real ? "" : " · ukázka"}
                       {received && ` · přijato ${received}`}
                     </small>
                   </div>
@@ -627,14 +633,16 @@ export function Inbox() {
                     <div className="eyebrow">ODPOVĚĎ ZÁKAZNÍKOVI</div>
                     <h2 id="reply-title">Návrh odpovědi</h2>
                   </div>
-                  {!live && (
+                  {!real && (
                     <span className="reply-demo-tag">✦ Ukázkový návrh</span>
                   )}
                 </div>
                 <p className="reply-description" id="draft-help">
                   {live
                     ? "Text před odesláním zkontrolujte. Odešle se z vaší schránky až po potvrzení."
-                    : "Text před schválením zkontrolujte. Žádný skutečný e-mail nebude odeslán."}
+                    : real
+                      ? "Schránka teď není připojená, proto odsud odpověď neodejde. Text si můžete připravit."
+                      : "Text před schválením zkontrolujte. Žádný skutečný e-mail nebude odeslán."}
                 </p>
                 <label className="sr-only" htmlFor="draft">
                   Návrh odpovědi
@@ -653,7 +661,9 @@ export function Inbox() {
                   <div className="ai-suggestion">
                     <h3>Návrh AI ke kontrole</h3>
                     <small>
-                      Z výchozí fiktivní zprávy. Zkontrolujte shodu s poptávkou.
+                      {ai.status?.mode === "hosted"
+                        ? "Zkontrolujte ho podle poptávky, hlavně ceny a termíny."
+                        : "Z výchozí fiktivní zprávy. Zkontrolujte shodu s poptávkou."}
                     </small>
                     <p>{suggestion.text}</p>
                     <div className="actions">
@@ -683,6 +693,10 @@ export function Inbox() {
                         setNotice(result.notice ?? "");
                       }}
                     />
+                  ) : real ? (
+                    <Link className="button" href="/settings/mail">
+                      Připojit schránku ↗
+                    </Link>
                   ) : (
                     <Button
                       primary
@@ -756,8 +770,15 @@ export function Inbox() {
               <p>
                 {requested
                   ? "Zpráva neodpovídá aktuálnímu výběru. Vraťte se na seznam."
-                  : "V této ukázkové schránce nejsou žádné zprávy."}
+                  : ownCompany
+                    ? "Připojte firemní schránku a zprávy se tu objeví samy."
+                    : "V této ukázkové schránce nejsou žádné zprávy."}
               </p>
+              {!requested && ownCompany && !realMail && (
+                <Link className="button primary" href="/settings/mail">
+                  Připojit schránku ↗
+                </Link>
+              )}
               {requested && (
                 <Button onClick={() => navigate(undefined, "", false)}>
                   Zobrazit všechny zprávy

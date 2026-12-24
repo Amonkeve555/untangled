@@ -20,7 +20,9 @@ export default async function Login({
         >
           <Wordmark />
         </Link>
-        <div className="eyebrow">UKÁZKOVÉ PROSTŘEDÍ</div>
+        <div className="eyebrow">
+          {cloudEnabled() ? "PRACOVNÍ PROSTOR" : "UKÁZKOVÉ PROSTŘEDÍ"}
+        </div>
         <h1 id="login-title">Vítej zpět</h1>
         {cloudEnabled() && params.reset === "done" ? (
           <p role="status">Heslo je změněné. Přihlas se novým heslem.</p>
@@ -65,7 +67,8 @@ export default async function Login({
           </Link>
         )}
         <small>
-          Pouze fiktivní obchodní data. Přístupové účty přidává správce.
+          {cloudEnabled() ? "" : "Pouze fiktivní obchodní data. "}Přístupové
+          účty přidává správce.
         </small>
       </section>
     </main>

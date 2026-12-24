@@ -23,9 +23,13 @@ export function getProducts(
     legacyIndex: demoProducts.findIndex((item) => item.id === product.id),
   }));
 }
+/** False for a company with its own catalog, where the sample goods do not exist. */
+export function hasSampleCatalog(state: DemoState) {
+  return getProducts(state).some((product) => product.legacyIndex >= 0);
+}
 export function productById(id: string, state?: DemoState) {
   const product = getProducts(state).find((product) => product.id === id);
-  if (!product) throw new Error("Položka není v ukázkovém ceníku.");
+  if (!product) throw new Error("Položka není v ceníku.");
   return product;
 }
 export function lineProduct(

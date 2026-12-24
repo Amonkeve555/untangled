@@ -10,6 +10,8 @@ export function CaseDelivery({
   ready,
   planned,
   action,
+  ownCompany,
+  label,
 }: CaseViewProps) {
   return (
     <Card>
@@ -47,16 +49,20 @@ export function CaseDelivery({
               primary
               disabled={blocked || !quote.place.trim() || planned}
               data-action="caseRoute"
-              onClick={() => action("plan", "Přidáno do plánu rozvozu (demo).")}
+              onClick={() =>
+                action("plan", label("Přidáno do plánu rozvozu (demo)."))
+              }
             >
               {planned ? "V plánu rozvozu" : "Přidat do rozvozového plánu"}
             </Button>
             <Button
               disabled={blocked || !planned || !quote.place.trim()}
               data-action="caseDispatch"
-              onClick={() => action("dispatch", "Rozvoz zahájen (demo).")}
+              onClick={() =>
+                action("dispatch", label("Rozvoz zahájen (demo)."))
+              }
             >
-              Zahájit rozvoz (demo)
+              {label("Zahájit rozvoz (demo)")}
             </Button>
           </>
         )}
@@ -65,9 +71,11 @@ export function CaseDelivery({
             primary
             disabled={blocked}
             data-action="caseDelivered"
-            onClick={() => action("deliver", "Doručení potvrzeno (demo).")}
+            onClick={() =>
+              action("deliver", label("Doručení potvrzeno (demo)."))
+            }
           >
-            Potvrdit doručení (demo)
+            {label("Potvrdit doručení (demo)")}
           </Button>
         )}
         <Link className="button" href={deliveriesHref(order?.id)}>
@@ -75,8 +83,9 @@ export function CaseDelivery({
         </Link>
       </div>
       <p className="case-muted">
-        Mapy.com není připojeno. Doručení je simulované. Pro zahájení rozvozu je
-        potřeba připravený materiál, místo dodání a zařazení do plánu.
+        {ownCompany ? "" : "Doručení je v ukázce simulované. "}Pro zahájení
+        rozvozu je potřeba připravený materiál, místo dodání a zařazení do
+        plánu.
       </p>
     </Card>
   );
