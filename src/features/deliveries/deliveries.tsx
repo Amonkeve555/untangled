@@ -32,8 +32,12 @@ export function Deliveries() {
     [busy, setBusy] = useState(false);
   const [error, setError] = useState(""),
     [notice, setNotice] = useState("");
-  const [day, setDay] = useState(pragueDate),
-    [runId, setRunId] = useState<string | null>(null);
+  // The calendar links to a day and one of its routes.
+  const [day, setDay] = useState(() => {
+      const asked = params.get("day") ?? "";
+      return /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : pragueDate();
+    }),
+    [runId, setRunId] = useState(() => params.get("run"));
   const state = normalizeCaseState(repository.state),
     rows = deliveryRows(state);
   const unscheduled = unscheduledOrderIds(state);

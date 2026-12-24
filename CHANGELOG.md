@@ -2,6 +2,19 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.21.0 – 24. 12. 2026
+
+Na Přehledu je nový pohled Týden: termíny zakázek a rozvozy vedle sebe.
+
+### Nové
+
+- **Týden.** Přepínač nahoře na Přehledu má vedle „Dnes“ i „Týden“. Každý den ukáže trasy s řidičem a počtem zastávek a zakázky, které se mají ten den dodat. Klepnutím na trasu otevřete její den v Rozvozech.
+- **Co nesedí, je vidět.** U termínu je hned napsané, jestli má zakázka rozvoz, jestli jede až po termínu, nebo jestli už je doručená.
+- **Končící nabídky.** V den, kdy vyprší platnost nabídky bez odpovědi, ji uvidíte v kalendáři.
+- **Co v kalendáři chybí.** Pod týdnem je seznam rozdělaných zakázek bez termínu i bez rozvozu. V aktuálním týdnu jsou nahoře i zakázky po termínu z dřívějška.
+
+Kalendář jen skládá to, co je u zakázek a v rozvozech. Databáze se nemění, dá se vrátit na 0.20.0.
+
 ## 0.20.0 – 24. 12. 2026
 
 Kalkulaci založíte i zákazníkovi, který zavolal, a u každého zákazníka vidíte celou historii.

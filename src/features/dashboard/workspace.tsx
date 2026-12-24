@@ -8,6 +8,7 @@ import { useDemoRepository } from "@/demo/repository";
 import { Orders } from "@/features/orders/orders";
 import { Today } from "./today";
 import { Pipeline } from "./pipeline";
+import { Week } from "./week";
 import { Inbox } from "@/features/inbox/inbox";
 import { AiSettings } from "@/features/ai/settings";
 import { MailSettings } from "@/features/mail/mail-settings";
@@ -46,7 +47,9 @@ export function Workspace({
   const repository = useDemoRepository();
   const params = useSearchParams(),
     router = useRouter();
-  const pipeline = params.get("view") === "pipeline";
+  const view = params.get("view"),
+    pipeline = view === "pipeline",
+    week = view === "week";
   const rawStage = params.get("stage") ?? "all";
   const stage = /^[0-6]$/.test(rawStage) ? rawStage : "all";
   const [chatOpen, setChatOpen] = useState(false),
@@ -104,7 +107,9 @@ export function Workspace({
               section === "overview"
                 ? pipeline
                   ? "pipeline"
-                  : "today"
+                  : week
+                    ? "week"
+                    : "today"
                 : section
             }
           >
@@ -156,11 +161,20 @@ export function Workspace({
               <>
                 <div className="overview-switch">
                   <Button
-                    primary={!pipeline}
-                    aria-pressed={!pipeline}
+                    primary={!pipeline && !week}
+                    aria-pressed={!pipeline && !week}
                     onClick={() => router.push("/", { scroll: false })}
                   >
                     Dnes
+                  </Button>
+                  <Button
+                    primary={week}
+                    aria-pressed={week}
+                    onClick={() =>
+                      router.push("/?view=week", { scroll: false })
+                    }
+                  >
+                    Týden
                   </Button>
                   <Button
                     primary={pipeline}
@@ -176,6 +190,8 @@ export function Workspace({
                     stage={stage}
                     onStage={onPipeline}
                   />
+                ) : week ? (
+                  <Week state={repository.state} from={params.get("from")} />
                 ) : (
                   <Today state={repository.state} onPipeline={onPipeline} />
                 )}
