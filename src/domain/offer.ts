@@ -7,6 +7,7 @@ import {
   discountLabel,
   discountOf,
   formatMoney,
+  hasVat,
   vatRate,
 } from "./totals";
 import { logoData } from "./logo";
@@ -178,12 +179,15 @@ export const offerDay = (date: string) =>
     timeZone: "UTC",
   });
 
+const finalPrice = (content: OfferContent) =>
+  formatMoney(content.gross) + (hasVat(content.vatRate) ? " včetně DPH" : "");
+
 /** Suggested text of the e-mail; the person edits it before sending. */
 export function offerMessage(content: OfferContent) {
   return [
     "Dobrý den,",
     "",
-    `v příloze posíláme ${content.version > 1 ? "upravenou " : ""}cenovou nabídku ${content.number}. Celková cena je ${formatMoney(content.gross)} včetně DPH a nabídka platí do ${offerDay(content.validUntil)}.`,
+    `v příloze posíláme ${content.version > 1 ? "upravenou " : ""}cenovou nabídku ${content.number}. Celková cena je ${finalPrice(content)} a nabídka platí do ${offerDay(content.validUntil)}.`,
     "",
     "Pokud vám vyhovuje, stačí odpovědět na tento e-mail.",
     "",
@@ -203,7 +207,7 @@ export function reminderMessage(
   return [
     "Dobrý den,",
     "",
-    `dne ${offerDay(pragueDate(new Date(sentAt)))} jste od nás dostali cenovou nabídku ${content.number} na ${formatMoney(content.gross)} včetně DPH. Vyhovuje vám, nebo na ní máme něco upravit?`,
+    `dne ${offerDay(pragueDate(new Date(sentAt)))} jste od nás dostali cenovou nabídku ${content.number} na ${finalPrice(content)}. Vyhovuje vám, nebo na ní máme něco upravit?`,
     "",
     content.validUntil < today
       ? `Nabídka platila do ${until}, pro připomenutí ji posíláme znovu v příloze. Pokud máte zájem, dejte nám vědět a potvrdíme vám aktuální cenu.`
@@ -437,10 +441,12 @@ export function sampleOffer(profile: CompanyProfile, logo = ""): OfferContent {
     { product: "Terasové prkno modřín", unit: "m²", qty: 22, price: 890 },
     { product: "Montážní vruty (balení)", unit: "bal", qty: 2, price: 350 },
   ];
+  const { offerDays, offerNote, vatPayer, ...supplier } = profile;
+  const taxRate = vatPayer ? undefined : "0";
   const totals = caseTotals({
     lines: lines.map((line) => ({ ...line, cost: 0 })),
+    taxRate,
   });
-  const { offerDays, offerNote, ...supplier } = profile;
   return {
     mark: SAMPLE_MARK,
     number: "N-0000",
@@ -461,7 +467,7 @@ export function sampleOffer(profile: CompanyProfile, logo = ""): OfferContent {
     discount: null,
     net: totals.net,
     vat: totals.vat,
-    vatRate: vatRate({}),
+    vatRate: vatRate({ taxRate }),
     gross: totals.gross,
     note: offerNote,
     logo,

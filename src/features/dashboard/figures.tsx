@@ -5,7 +5,7 @@ import { counted, plural } from "@/domain/czech";
 import { dashboardFigures } from "@/domain/dashboard";
 import { dayCount, shortDate } from "@/domain/next-step";
 import { orderViewHref } from "@/domain/orders";
-import { formatWholeMoney } from "@/domain/totals";
+import { beforeVat, formatWholeMoney } from "@/domain/totals";
 
 type Sum = { count: number; net: string; unpriced: number };
 /** The amount, or the plain count while none of the records has a price. */
@@ -74,9 +74,10 @@ export function Figures({ state }: { state: DemoState }) {
       icon: icons.invoices,
     },
   ];
+  const note = beforeVat(state);
   return (
     <>
-      <div className="grid compact-kpis">
+      <div className={`grid compact-kpis ${note ? "" : "without-note"}`}>
         {cards.map((card) => (
           <Link
             key={card.label}
@@ -99,7 +100,7 @@ export function Figures({ state }: { state: DemoState }) {
           </Link>
         ))}
       </div>
-      <p className="figures-note">Částky jsou bez DPH.</p>
+      {note && <p className="figures-note">Částky jsou{note}.</p>}
     </>
   );
 }

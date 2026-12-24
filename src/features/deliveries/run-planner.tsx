@@ -596,6 +596,7 @@ function RunDetail({
         )}
       </div>
       <DistanceForm
+        state={state}
         km={run.km}
         draft={distance}
         busy={busy}

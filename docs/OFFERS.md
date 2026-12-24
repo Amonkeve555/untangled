@@ -24,19 +24,28 @@ A calculation may have one discount, in percent or in crowns without VAT (`disco
 
 The discount belongs to a version (`quote.discounts[]`, `discountOf`). Approving locks it with the lines and a new revision starts with the same one. Pass `discounts` along when you count totals of an approved revision. Versions before 0.22.0 keep the field and ignore it, so they would show the price without the discount.
 
+## VAT
+
+One calculation has one rate for all its lines (`quote.taxRate`, `vatRate`): 21 %, 12 %, or none for a company outside VAT. The rate is chosen under the lines (`tax-rate` in case commands) and approving seals it with the version (`approvedRevisions[].taxRate`). The application does not judge whether the reduced rate applies to a particular work; the screen says to check it with an accountant.
+
+**Údaje firmy → Jsme plátci DPH** (`companyProfile.vatPayer`, a missing value is a payer) decides for the whole company. Saving it moves every draft (`draftTaxRate`), approved versions keep the rate the customer got and the next revision follows the company again. Outside VAT the rate is `"0"`: screens, e-mails and the document show a single final price, and the document adds “Dodavatel není plátcem DPH.”. Use `hasVat`, `formatGross` and `beforeVat` (`src/domain/totals.ts`) for any text about a price instead of writing “bez DPH”.
+
+Different rates on the lines of one offer and the reverse charge are not supported.
+
 ## Logo
 
 **Údaje firmy** takes a PNG, JPG, WebP or SVG. The browser draws it on white into a JPEG of at most 600 × 208 px and 45 kB (`src/domain/logo.ts`), because it travels with the company's data and the document contains the file as it is. `companyLogos` keeps the picture once; the profile and every sent offer only refer to it (`logoId`), so an offer that left prints with the logo it left with. A replaced logo stays while a sent offer needs it, at most three of them.
 
 ## Records
 
-Everything is optional and stored in the existing `extras` columns or the residual workspace JSON, so no migration is needed and version 0.14 loads and saves it unchanged.
+Everything is optional and stored in the existing `extras` columns or the residual workspace JSON, so no migration is needed and version 0.14 loads and saves it unchanged. The exception is the rate of an approved version: `bh_quote_revisions.tax_rate` accepts 12 % and 0 since migration `20261224224500_work_and_vat_rates.sql`.
 
 | Field                        | Content                                                                                                       |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `state.companyProfile`       | details printed on offers                                                                                     |
 | `state.companyLogos[]`       | pictures for offers, see Logo                                                                                 |
 | `quote.discounts[]`          | per version: `percent` or `amount` and the value                                                              |
+| `quote.taxRate`              | VAT rate of the draft, missing for 21 %                                                                       |
 | `quote.offers[]`             | per version: time, `via` (`mail`/`manual`), recipient, text, file name, validity and the company details used |
 | `quote.offers[].reminders[]` | time; an e-mailed reminder also has its recipient and text                                                    |
 
@@ -49,7 +58,6 @@ An e-mailed offer also answers the inquiry (`markReplySent`) unless someone repl
 - `src/domain/offer.ts` builds `OfferContent`, the complete printed content. Purchase prices, margin and internal notes never enter it.
 - `src/domain/offer-pdf.ts` lays it out, `src/domain/pdf-writer.ts` is a small PDF writer (text, lines, JPEG pictures) without dependencies. The same content always gives the same bytes. The browser and the server run the same code; the browser loads it only when someone needs a document.
 - `src/domain/pdf-fonts.json` holds Manrope Regular and Bold (Copyright The Manrope Project Authors, SIL Open Font License 1.1; the licence lines stay in the font's name table). `scripts/build-pdf-fonts.py` rebuilds it. Characters the font lacks print as “?”, emoji are left out.
-- VAT is 21 % only, like the calculation. Companies outside VAT and reduced rates are future work.
 
 ## Sending rules
 

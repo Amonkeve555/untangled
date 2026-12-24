@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui";
 import { formatMoney } from "@/domain/dashboard";
@@ -12,6 +13,7 @@ export function TransportEstimate({
   place,
   origin,
   pricePerKm,
+  taxed,
   currentKm,
   disabled,
   onUse,
@@ -21,6 +23,8 @@ export function TransportEstimate({
   origin: string;
   /** Price of the per-km transport item, or null when the catalog has none. */
   pricePerKm: number | null;
+  /** False when the calculation is outside VAT. */
+  taxed: boolean;
   /** Quantity of the transport line already in the quote. */
   currentKm: number | null;
   disabled: boolean;
@@ -89,7 +93,8 @@ export function TransportEstimate({
       </div>
       {pricePerKm === null && (
         <p className="case-muted">
-          V ceníku chybí položka dopravy s jednotkou km.
+          V ceníku chybí doprava za kilometr.{" "}
+          <Link href="/inventory#sluzby">Přidat ji do ceníku ↗</Link>
         </p>
       )}
       {error && (
@@ -106,8 +111,8 @@ export function TransportEstimate({
             min jízdy. Doprava{" "}
             {formatMoney(
               (Math.round(current.km * pricePerKm * 100) / 100).toFixed(2),
-            )}{" "}
-            bez DPH.
+            )}
+            {taxed && " bez DPH"}.
             {currentKm !== null &&
               ` V nabídce je teď ${kmInput(currentKm)} km.`}
           </p>

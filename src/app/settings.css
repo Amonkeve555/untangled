@@ -854,6 +854,18 @@
 .company-form .company-note {
   grid-column: 1/-1;
 }
+.company-form .company-vat {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.company-form .company-vat small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-weight: 400;
+}
 .company-form textarea {
   display: block;
   margin-top: 8px;

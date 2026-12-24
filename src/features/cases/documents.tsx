@@ -1,9 +1,8 @@
 "use client";
 import type { CaseViewProps } from "./types";
 import { Button, Card } from "@/components/ui";
-import { formatMoney } from "@/domain/dashboard";
 import { useDemoRepository } from "@/demo/repository";
-import { caseTotals } from "@/domain/cases";
+import { caseTotals, formatGross, vatRate } from "@/domain/totals";
 import { offerContent } from "@/domain/offer";
 import { BillingCard } from "@/features/orders/billing";
 import { CompanyDocuments } from "@/features/settings/documents";
@@ -31,7 +30,8 @@ export function CaseDocuments({
           <div>
             <strong>{quote.id} / Cenová nabídka</strong>
             <small>
-              Revize {quote.version ?? 1} / {formatMoney(totals.gross)} s DPH
+              Revize {quote.version ?? 1} /{" "}
+              {formatGross(totals.gross, vatRate(quote))}
             </small>
           </div>
           <Button
@@ -100,10 +100,10 @@ export function CaseDocuments({
             {quote.approvedRevisions.map((revision) => (
               <p key={revision.version}>
                 Revize {revision.version}:{" "}
-                {formatMoney(
+                {formatGross(
                   caseTotals({ ...revision, discounts: quote.discounts }).gross,
-                )}{" "}
-                s DPH
+                  revision.taxRate,
+                )}
               </p>
             ))}
           </div>

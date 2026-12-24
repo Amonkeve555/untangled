@@ -8,6 +8,7 @@ import { inventoryHref, inventoryItems, quantity } from "@/domain/inventory";
 import { movementLabels } from "@/domain/stock";
 import { purchaseHref } from "@/domain/purchasing";
 import { AddProductForm, ProductActions } from "@/features/catalog/add-forms";
+import { Services } from "@/features/catalog/services";
 const filters = [
   ["all", "Vše"],
   ["low", "Pod minimem"],
@@ -556,6 +557,7 @@ export function Inventory() {
           )}
         </div>
       </div>
+      <Services />
     </section>
   );
 }

@@ -78,6 +78,6 @@ test("a catalog without a per-km item refuses the transport command", () => {
         quoteId: "N-1001",
         km: "5",
       }),
-    /chybí položka dopravy/,
+    /chybí doprava za kilometr/,
   );
 });

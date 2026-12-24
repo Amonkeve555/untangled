@@ -21,7 +21,7 @@ export function firstSteps(state: DemoState) {
       done: !!state.mailboxes?.some((box) => box.connection === "connected"),
     },
     {
-      title: "Přidejte zboží a ceny",
+      title: "Přidejte zboží, práci a ceny",
       note: "Kalkulace z nich spočítá cenu i to, co chybí na skladě.",
       href: "/inventory",
       done: !!state.products?.length,

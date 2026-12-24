@@ -2,6 +2,23 @@
 
 Seznam změn pro tým, nejnovější nahoře. Každé vydání má číslo a v hlavní větvi jeden commit se stejným číslem na začátku, takže se dá vrátit. Postup popisuje [docs/RELEASES.md](docs/RELEASES.md).
 
+## 0.23.0 – 24. 12. 2026
+
+V nabídce může být práce a doprava, DPH 12 % a počítat umí i firma, která není plátce.
+
+### Nové
+
+- **Práce a doprava v ceníku.** Ve Skladu je nová část „Práce, doprava a služby“. Zadáte třeba montáž za hodinu nebo dopravu za kilometr a v kalkulaci je vyberete stejně jako zboží. Na sklad ani do nákupu se nepočítají a řidič je nemá v seznamu k naložení.
+- **Doprava podle vašeho ceníku.** Kilometry spočítané přes Mapy.com se vloží do kalkulace s vaší cenou za kilometr. Stejnou cenu ukáže i trasa v Rozvozech.
+- **DPH 12 %.** Sazbu 21 nebo 12 % vyberete pod položkami kalkulace. Platí pro celou nabídku a schválením se zamkne. Jestli na sníženou sazbu máte nárok, si ověřte u účetní.
+- **Neplátci DPH.** V Nastavení → Údaje firmy vypnete „Jsme plátci DPH“. Nabídky pak mají jednu konečnou cenu a poznámku, že nejste plátce. Schválené nabídky se nezmění.
+
+### Opravy
+
+- **Cena trasy ve vlastní firmě.** Rozvozy počítaly s ukázkovou sazbou 20 Kč za kilometr. Teď berou vaši cenu, a když v ceníku není, řeknou, kde ji doplnit.
+
+**Mění databázi a čeká na zálohu.** Datum nahoře platí až po vydání. Nejdřív je potřeba záloha, potom nainstalovat `supabase/migrations/20261224224500_work_and_vat_rates.sql` a až nakonec vydat aplikaci. Postup je v [docs/RELEASES.md](docs/RELEASES.md). Změna jen rozšiřuje, co databáze přijme, žádný uložený záznam nemění. Aplikace se dá vrátit na 0.22.1, databáze může zůstat.
+
 ## 0.22.1 – 24. 12. 2026
 
 Oprava textu a příprava na příští vydání.

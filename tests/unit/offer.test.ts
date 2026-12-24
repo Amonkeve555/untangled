@@ -64,6 +64,7 @@ const form: CompanyForm = {
   web: "www.example.invalid",
   offerDays: "30",
   offerNote: "Dodací lhůta 3 týdny.\nSplatnost 14 dní.",
+  vatPayer: true,
 };
 /** An own company with one real inquiry and a calculation of 22 m² boards and 2 packs. */
 function company() {

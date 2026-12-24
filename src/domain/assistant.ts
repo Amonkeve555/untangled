@@ -12,6 +12,7 @@ import {
   pipelineRows,
   sumNet,
 } from "@/domain/dashboard";
+import { beforeVat } from "@/domain/totals";
 export const chatPrompts = [
   "Co dnes vyžaduje pozornost?",
   "Co mám objednat?",
@@ -45,12 +46,12 @@ function invoiceAnswer(state: DemoState) {
     "K fakturaci",
     orders.map((order) => {
       const value = orderNet(state, order);
-      return `${order.name}, ${order.customer || "bez zákazníka"}${value === null ? "" : ` (${formatMoney(value)} bez DPH)`}`;
+      return `${order.name}, ${order.customer || "bez zákazníka"}${value === null ? "" : ` (${formatMoney(value)}${beforeVat(state)})`}`;
     }),
     "nic, všechno doručené je vyfakturované",
   );
   return orders.length
-    ? `${list}\nCelkem ${formatMoney(net)} bez DPH${unpriced ? `, bez zadané ceny: ${unpriced}` : ""}.`
+    ? `${list}\nCelkem ${formatMoney(net)}${beforeVat(state)}${unpriced ? `, bez zadané ceny: ${unpriced}` : ""}.`
     : list;
 }
 /** The dashboard's own lists in words, so both always say the same. */
@@ -125,7 +126,7 @@ export function answerDemoQuestion(
     a =
       "Aktivní případy: " +
       rows.length +
-      ". Hodnota evidovaných kalkulací bez DPH: " +
+      `. Hodnota evidovaných kalkulací${beforeVat(state)}: ` +
       formatMoney(sumNet(rows)) +
       ".";
     tab = 11;

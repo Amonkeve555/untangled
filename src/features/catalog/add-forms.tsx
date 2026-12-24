@@ -399,7 +399,7 @@ export function AddProductForm({
       <p className="purchase-muted">
         {existing
           ? "Stav zásoby přepíšete na zadanou hodnotu. Nejde o příjemku ani skladový pohyb."
-          : "Zadáte počáteční stav zásoby. Jde o evidovaný stav, ne o příjemku ani objednávku. Položku pak můžete rovnou vložit do kalkulace nabídky."}
+          : "Zadáte počáteční stav zásoby. Jde o evidovaný stav, ne o příjemku ani objednávku. Položku pak můžete rovnou vložit do kalkulace nabídky. Práci a dopravu přidáte níž v ceníku služeb."}
         {locked && " Název a jednotku používají nabídky, proto je nelze měnit."}
       </p>
       <form

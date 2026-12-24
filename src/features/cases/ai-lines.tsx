@@ -92,7 +92,7 @@ export function AiLines({
           <strong>
             <span aria-hidden="true">✦</span> Položky z e-mailu
           </strong>
-          AI přečte zprávy zákazníka a navrhne položky z vašeho skladu. Sama nic
+          AI přečte zprávy zákazníka a navrhne položky z vašeho ceníku. Sama nic
           nepřidá.
         </p>
         <Button
@@ -169,12 +169,12 @@ export function AiLines({
             </label>
           )}
           {!review.rows.length && !place && (
-            <p>Ve zprávách není nic, co máte ve skladu.</p>
+            <p>Ve zprávách není nic, co máte v ceníku.</p>
           )}
           {review.missing.length > 0 && (
             <p>
-              Ve skladu není: {review.missing.join(", ")}.{" "}
-              <Link href="/inventory">Přidat zboží ↗</Link>
+              V ceníku není: {review.missing.join(", ")}.{" "}
+              <Link href="/inventory">Přidat do ceníku ↗</Link>
             </p>
           )}
           {review.questions.length > 0 && (

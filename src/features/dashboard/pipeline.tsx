@@ -10,6 +10,7 @@ import {
   sumNet,
   type PipelineRow,
 } from "@/domain/dashboard";
+import { beforeVat } from "@/domain/totals";
 import { Card, Button } from "@/components/ui";
 function PipelineItem({ row }: { row: PipelineRow }) {
   return (
@@ -77,7 +78,7 @@ export function Pipeline({
           <strong>{open.length}</strong>
         </Card>
         <Card>
-          <small>Hodnota otevřených zakázek bez DPH</small>
+          <small>Hodnota otevřených zakázek{beforeVat(state)}</small>
           <strong>{formatMoney(sumNet(open))}</strong>
         </Card>
         <Card>
@@ -124,9 +125,9 @@ export function Pipeline({
         </Link>
       </div>
       <p className="pipeline-hint" role="status">
-        {rows.length} z {all.length} případů · Hodnoty bez DPH, jen u případů s
-        cenou. Fáze se mění podle skutečných kroků v zakázce, nikoli přesunem
-        karty.
+        {rows.length} z {all.length} případů · Hodnoty
+        {beforeVat(state) && `${beforeVat(state)},`} jen u případů s cenou. Fáze
+        se mění podle skutečných kroků v zakázce, nikoli přesunem karty.
       </p>
       {mode === "board" ? (
         <div className="board-scroll-shell">
@@ -198,7 +199,7 @@ export function Pipeline({
                   <th>Reference</th>
                   <th>Zákazník / předmět</th>
                   <th>Fáze</th>
-                  <th>Bez DPH</th>
+                  <th>{beforeVat(state).trim() ? "Bez DPH" : "Cena"}</th>
                   <th>
                     <span className="sr-only">Akce</span>
                   </th>

@@ -27,7 +27,7 @@ import {
   type CaseCommand,
 } from "@/domain/cases";
 import { formatMoney } from "@/domain/dashboard";
-import { vatLabel, vatRate } from "@/domain/totals";
+import { formatGross, hasVat, vatLabel, vatRate } from "@/domain/totals";
 import { customersHref } from "@/domain/customers";
 import { inboxHref } from "@/domain/inbox";
 import { isWrittenInquiry } from "@/domain/mail-flags";
@@ -86,7 +86,9 @@ export function CaseWorkspace({ quoteId }: { quoteId?: string }) {
             </small>
             <h3>{quote.customer}</h3>
             <p>{quote.subject}</p>
-            <strong>{formatMoney(caseTotals(quote).gross)} s DPH</strong>
+            <strong>
+              {formatGross(caseTotals(quote).gross, vatRate(quote))}
+            </strong>
             <Link className="button" href={caseHref(quote.id)}>
               Otevřít zakázku ↗
             </Link>
@@ -158,7 +160,8 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
     shortages = caseShortages(state, quote);
   const section =
     sections.find(([key]) => key === params.get("section"))?.[0] ?? "overview";
-  const locked = quote.state !== "Koncept";
+  const locked = quote.state !== "Koncept",
+    taxed = hasVat(vatRate(quote));
   const blocked =
     !!repository.error || repository.readOnly || pending > 0 || dirty;
   const ready =
@@ -474,7 +477,7 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
         >
           <Card>
             <div className="eyebrow">OBCHODNÍ PŘEHLED</div>
-            <small>Celkem s DPH</small>
+            <small>{taxed ? "Celkem s DPH" : "Celkem"}</small>
             <strong className="case-gross">{formatMoney(totals.gross)}</strong>
             <dl>
               {Number(totals.discount) > 0 && (
@@ -483,10 +486,12 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
                   <dd>−{formatMoney(totals.discount)}</dd>
                 </div>
               )}
-              <div>
-                <dt>Bez DPH</dt>
-                <dd>{formatMoney(totals.net)}</dd>
-              </div>
+              {taxed && (
+                <div>
+                  <dt>Bez DPH</dt>
+                  <dd>{formatMoney(totals.net)}</dd>
+                </div>
+              )}
               <div>
                 <dt>Nákupní náklady</dt>
                 <dd>{formatMoney(totals.cost)}</dd>
@@ -501,9 +506,9 @@ function CaseDetail({ quoteId }: { quoteId: string }) {
               </div>
             </dl>
             <p className="case-muted">
-              {ownCompany ? "" : "Ukázkové "}
-              {vatLabel(vatRate(quote))}. Marže je rozdíl prodeje a nákladů vůči
-              prodejní ceně.
+              {taxed &&
+                `${ownCompany ? "" : "Ukázkové "}${vatLabel(vatRate(quote))}. `}
+              Marže je rozdíl prodeje a nákladů vůči prodejní ceně.
             </p>
           </Card>
           <Card>
