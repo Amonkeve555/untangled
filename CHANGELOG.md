@@ -18,6 +18,10 @@ Hotová práce se neztratí bez faktury a samostatná zakázka má svou cenu.
 - Částka „Rozpracováno“ na Přehledu počítá jen zakázky, které ještě nejsou doručené.
 - Změna termínu u zakázky z nabídky je vidět v její historii.
 
+### Opraveno
+
+- „Vymazat pracovní data“ už nesmaže údaje firmy.
+
 Zakázky dokončené před touto verzí se objeví mezi nevyfakturovanými, stačí je jednou odkliknout. Databáze se nemění, dá se vrátit na 0.15.0.
 
 ## 0.15.0 – 24. 12. 2026
